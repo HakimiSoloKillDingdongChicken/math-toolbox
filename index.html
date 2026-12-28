@@ -2909,7 +2909,7 @@ const HELP_TREE = {
         "函数": "sin cos tan asin acos atan ln log10 log2 exp sqrt abs floor ceil round trunc sign<br><code>sin(PI/2)</code>　<code>log(exp(1))</code>",
         "常量": "<code>PI</code>　<code>E</code>",
         "组合数学": "<code>fact(5)</code> 阶乘　<code>C(5,2)</code> 组合　<code>P(5,2)</code> 排列",
-        "数论": '<code>gcd(12,18)</code>　<code>lcm(4,6)</code>　<code>isPrime(97)</code>　<code>factor(360)</code>　<code>primes(20)</code><br><code>modpow(2,10,1000)</code>　<code>phi(12)</code>　<code>modinv(3,7)</code>　<code>crt([2,3],[3,5])</code><br><b>伪素数</b>：<code>isPseudoprime(341)</code>（Fermat 伪素数，默认底 2）　<code>isStrongPseudoprime(2047)</code>（强伪素数 = Miller–Rabin 一轮）<br><b>完全数</b>：<code>multiperfect(120)</code> → 3　<code>isFermatPrime(4)</code>（Pépin 检验）　<code>carmichael(561)</code>（Korselt 判据）<br><b>奇怪数</b>：<code>isWeird(70)</code>→true　<code>isSemiperfect(12)</code>→true　<code>weirdNumbers(6)</code> → [70,836,4030,5830,7192,7912]<br><b>四平方和</b>：<code>fourSquares(2019)</code> → [0,1,13,43]　<b>Erdős–Straus</b>：<code>erdosStraus(5)</code> → [2,4,20]（4/n=1/x+1/y+1/z）<br><b>Carmichael λ</b>：<code>carmichaelLambda(12)</code> → 2　<code>carmichaelLambda(8)</code> → 2（φ(8)=4）　别名 <code>lambdaFn</code><br><b>Farey</b>：<code>fareySequence(5)</code>　<code>egyptianFraction(3,7)</code> → <code>1/3 + 1/11 + 1/231</code>　<code>sternBrocotPath(2,3)</code> → <code>LR</code>　<code>midyCheck(7)</code><br><b>数论函数</b>：<code>omega(12)</code>→2　<code>jordanTotient(2,4)</code>→12　<code>dedekindPsi(6)</code>→12　<code>divisorProduct(12)</code>→1728<br><code>ramanujanSum(4,2)</code>→-2　<code>leftFactorial(5)</code>→34　<code>dedekindSum(1,3)</code>→1/18<br><b>Bostan–Mori</b>：<code>bostanMori([0,1],[1,-1,-1],10)</code> → 55　<code>berlekampMassey([0,1,1,2,3,5,8,13])</code> → [1,1]<br><b>元胞自动机</b>：<code>elementaryCA(30, 9, 3)</code>　<code>ruleBits(30)</code> → 00011110<br><b>PSLQ</b>：<code>pslq([Math.log(6), Math.log(2), Math.log(3)])</code> → [-1,1,1]　<code>pslq([1, π, π²])</code> → []<br><b>Euler–Maclaurin</b>：<code>eulerMaclaurin("x^2", 1, 100, 2)</code> → 338350　<b>Chudnovsky</b>：<code>chudnovsky(30)</code> → π 前 30 位<br><b>Doomsday</b>：<code>doomsday(2024,1,1)</code> → Monday　<b>数字和</b>：<code>digitSum(1234)</code>→10　<code>digitalRoot(999)</code>→9　<code>castingNines(1234)</code>→1　<code>castingSevens(100)</code>→2<br><b>算术导数</b>：<code>arithDeriv(12)</code> → 16<br><b>数位</b>：<code>integerDigits(1234)</code>→[1,2,3,4]　<code>fromDigits([1,2,3])</code>→123　<code>integerReverse(1234)</code>→4321　<code>integerExponent(12,2)</code>→2　<code>numberDigit(1234,2)</code>→2　<code>integerString(255,16)</code>→ff<br><b>数论谓词</b>：<code>isComposite(12)</code>　<code>isSquareFree(30)</code>　<code>isPrimePower(27)</code>　<code>extendedGCD(12,18)</code>→[6,-1,1]　<code>primitiveRootList(7)</code>→[3,5]　<code>powerModList(2,3,5)</code>→[3]　<code>partitionsQ(10)</code>→10　<code>frobeniusNumber(6,9,20)</code>→43　<code>squaresR(4,4)</code>→24　<code>perfectNumber(5)</code>→33550336<br><b>解析数论</b>：<code>dirichletEta(2)</code>→0.822467　<code>dirichletLambda(2)</code>→1.2337　<code>dirichletBeta(2)</code>→0.915966　<code>dirichletL(2,[1,0,-1,0])</code>→0.915966　<code>primeZetaP(2)</code>→0.452247<br><code>logIntegral(10)</code>→6.1656　<code>lerchPhi(0.5,2,1)</code>→1.16448　<code>ramanujanTau(2)</code>→-24　<code>riemannSiegelZ(14.134725)</code>→0　<code>zetaZero(1)</code>→14.134725　<code>zetaZero(10)</code>→49.773832<br><code>dirichletConvolve</code>　<code>dirichletTransform</code>　<code>discreteConvolve</code><br><b>Ramanujan τ 的 L 函数</b>：<code>ramanujanTauTheta(1)</code>→-0.12635　<code>ramanujanTauL(14)</code>→0.99858　<code>ramanujanTauZ(1)</code>→0.81943<br><b>Dirichlet 特征</b>：<code>dirichletCharacter(7,2,3)</code>→0.5+0.866i　<code>dirichletCharacter(7,4,3)</code>→-1　<code>dirichletCharacter(7,2)</code>→全表<br><b>DTFT</b>：<code>fourierSequenceTransform([0,1],pi/2)</code>→0.39894i<br><b>数字表示</b>：<code>fromContinuedFraction([3,7,15,1])</code>→355/113　<code>realDigits(12345)</code>→[[1,2,3,4,5],5]　<code>mantissaExponent(12345.678)</code>→[0.12345678,5]　<code>numberExpand(123)</code>→[100,20,3]　<code>baseForm(255,16)</code>→16^^ff　<code>numberForm(pi,5)</code>→3.1416　<code>percentForm(0.25)</code>→25%<br><code>integerName(35)</code>→thirty-five　<code>romanNumeral(1994)</code>→MCMXCIV　<code>fromRomanNumeral("mcmxciv")</code>→1994　<code>numberDecompose(123,[100,10,1])</code>→[1,2,3]　<code>numberCompose([1,2,3],[100,10,1])</code>→123　<code>mixedRadix(100,[2,3,4])</code>→[4,0,1,0]<br><b>素数/同余/加法补件</b>：<code>mersennePrimeExponent(10)</code>→89　<code>partitionsP(10)</code>→42　<code>primitivePolynomialQ([1,0,1,1],2)</code>→true　<code>powersRepresentations(100,2,2)</code>→[[0,10],[6,8]]　<code>frobeniusSolve([2,3,4],6)</code>→[[0,2,0],[1,0,1],[3,0,0]]　<code>randomPrime(10)</code><br><b>代数数论·一</b>：<code>dedekindEta(i)</code>→0.768225　<code>ellipticTheta(3,0,0.5)</code>→2.128937　<code>rootOfUnityQ((1+i)/sqrt(2))</code>→true　<code>rootApproximant(sqrt(2))</code>→[1,0,-2]　<code>isolatingInterval([1,0,-2])</code>　<code>numberFieldSignature([1,0,0,-2])</code>→[1,1]　<code>numberFieldDiscriminant([1,0,0,-2])</code>→-108　<code>root([1,0,-2],1)</code>→-1.414214<br><b>代数数论·二（A组）</b>：<code>algebraicNumberTrace([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberNorm([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberPolynomial([1,0,0,-2],[1,1,0])</code>→x + 1　<code>algebraicIntegerQ([1,1,-2,8],[0,0.5,0.5])</code>→true　<code>algebraicUnitQ([1,0,0,-2],[1,-1,0])</code>→true　<code>rootReduce(sqrt(2)+sqrt(3))</code>→[1,0,-10,0,1]<br><b>代数数论·三（整基 Round 2）</b>：<code>numberFieldIntegralBasis([1,1,-2,8])</code>→[[1,0,0],[0,0.5,0.5],[0,0,1]]　<code>numberFieldIntegralBasis([1,0,-5])</code>→[[0.5,0.5],[0,1]]　<code>numberFieldDiscriminant([1,1,-2,8])</code>→-503　<code>algebraicNumberDenominator([1,0,0,-2],[0.5,0.5,0])</code>→2<br><b>ToRadicals</b>：<code>toRadicals([1,0,-2])</code>→["(0 - sqrt(8))/2","(0 + sqrt(8))/2"]　<code>toRadicals([1,0,0,-2])</code>→[(2)^(1/3)+0+0, …]　<code>toRadicals([1,0,-3,1])</code>→三角式　（1–3 次）<br><b>代数数论·五</b>：<code>numberFieldRootsOfUnity([1,0,1])</code>→[−i,1,i,−1]　<code>numberFieldRootsOfUnity([1,0,0,0,1])</code>→8 个 ζ8^k　<code>numberFieldRootsOfUnity([1,0,0,-2])</code>→[1,−1]<br><b>pO_K 分解</b>：<code>primeIdealFactor([1,0,5],2)</code>→[[2,1,[1,1]]]　<code>primeIdealFactor([1,0,0,-2],2)</code>→[[3,1,[0,1]]]　<code>primeIdealFactor([1,1,-2,8],5)</code>→[[1,1,[1,1]],[1,2,[3,0,1]]]<br><b>类数</b>：<code>numberFieldClassNumber([1,0,5])</code>→2　<code>numberFieldClassNumber([1,0,0,-2])</code>→1　<code>numberFieldClassNumber([1,0,23])</code>→3　<code>numberFieldClassNumber([1,0,-10])</code>→2<br><b>调子/基本单位</b>：<code>numberFieldRegulator([1,0,-2])</code>→0.881374　<code>numberFieldRegulator([1,0,0,-2])</code>→1.347377　<code>numberFieldRegulator([1,0,0,0,1])</code>→1.762747　<code>numberFieldFundamentalUnits([1,0,-2])</code>→[[-1,-1]]<br><b>范数代表</b>：<code>numberFieldNormRepresentatives([1,0,5],2)</code>→[]　<code>numberFieldNormRepresentatives([1,0,5],5)</code>→[[0,-1]]　<code>numberFieldNormRepresentatives([1,0,-2],2)</code>→[[-2,-1]]<br><b>对象型</b>：<code>algebraicNumber([1,0,0,-2],[0,1,0])</code>→1.259921　<code>toNumberField([1,0,0,-2],[0,1,0])</code>→[1,0,0,-2]　<code>gaussianIntegers(5)</code>→[[1,2,1],[1,-2,1]]　<code>extension("Sqrt[2]")</code>→sqrt(2)<br><b>Galois 上同调（有限群）</b>：<code>groupCohomology(groupSymmetric(3),2,3)</code>→[1,1,1,1]　<code>groupCohomology(dihedralGroup(4),2,2)</code>→[1,2,3]　<code>groupCohomology(groupSymmetric(3),3,3)</code>→[1,0,0,1]　<code>groupCohomology(G,p,n,act)</code>：act=|G| 个 r×r 矩阵（一般 G-模，缺省平凡 1 维）<br><b>新候选1</b>：<code>eulerPhiInverse(4)</code>→[5,8,10,12]　<code>radicalInverse(5,3)</code>→7/9　<code>simplexVolume([[0,0,0],[1,0,0],[0,1,0],[0,0,1]])</code>→1/6　<code>permutationToTableaux([2,0,1])</code>→{{{0,1},{2}},{{1,3},{2}}}　<code>parkingFunctionCount(3)</code>→16　<code>findExactCover([[1,2],[3],[2,3]])</code>→[0,1]<br><b>新候选2·群论</b>：<code>lowerCentralSeries(groupSymmetric(3))</code>→[6,3]　<code>compositionSeries(groupSymmetric(4))</code>→[24,12,4,2,1]　<code>normalClosure(groupSymmetric(4),{trans})</code>→24　<code>abelianGroupInvariants([[4,0],[0,6]])</code>→[2,12]<br><b>新候选3</b>：<code>calkinWilf(10)</code>→3/5　<code>sternDiatomic(5)</code>→3　<code>sternBrocotFraction("LRL")</code>→3/5　<code>fareyRange(0,1,4)</code>→[0/1,1/4,1/3,1/2,2/3,3/4,1/1]　<code>orderConvexClosure([[1,2],[2,3]],[1,3])</code>→[1,2,3]　<code>reversibleCellularAutomaton(204,5)</code>→true<br><b>新候选4</b>：<code>simplicialHomologyGroup([[0,1],[1,2],[2,0]])</code>→[[0,1,[]],[1,1,[]]]　<code>simplicialHomologyGroup(RP²: 10 三角)</code>→H1=Z/2　<code>molienSeries(groupSymmetric(3),8)</code>→[1,1,2,3,4,5,7,8,10]<br><b>新候选5·MZV</b>：<code>multipleZeta([2,1])</code>→1.20148 (ζ(3))　<code>multipleZetaStar([2,1])</code>→2.40354　<code>stuffleProductExpand([2],[1])</code>→[2,1]+[1,2]+[3]　<code>shuffleProductExpand([1,2],[3])</code>→3 项　<code>multipleHarmonicStarNumber(4,[1])</code>→2.08333<br><b>新候选6</b>：<code>misiurewiczPoints(3,2)</code>→[-2]　<code>misiurewiczPoints(4,2)</code>→{-2,±i}　<code>misiurewiczPoints(4,3)</code>→−1.543689…及一对共轭<br><b>新候选7</b>：<code>dyckWords(3)</code>→5 个（Catalan）　<code>dyckWordQ("(())")</code>→true　<code>groupHomomorphism(S3,S3,id)</code>→bijective　符号映射 S3→Z2 → kernel 3, image 2<br><b>新候选8</b>：<code>barnesMultipleZeta(3,1,[1,1])</code>→1.644934 (=ζ(2))　<code>barnesMultipleZeta(4,1,[1,1])</code>→1.202057 (=ζ(3))　<code>barnesMultipleZeta(4,1,[1,1,1])</code>→1.423286<br><b>新候选9</b>：<code>tuckerDecomposition([[1,2],[3,4]])</code>→core=diag(±5.465,±0.366)　<code>tuckerDecomposition(2×2×2)</code>→重构误差<1e−10<br><b>新候选10·KB</b>：<code>knuthBendixCompletion(eqs, {maxSteps, maxRules, maxWeight, reverseLex})</code>（全可省略，默认为 ∞）　<code>findEquationalProof(axioms, goal, opts)</code>　<code>termVar/termConst/termFun</code>　同权等式走 ordered rewriting（实例按项序定向）　例：对合 f(f(x))=x → 证 f⁴(x)=x；a=c,c=b → 证 a=b；群公理 100 步 → 证 x·x⁻¹=e、x·e=x；半格 75 步收敛<br><b>新候选10</b>：<code>tensorTrainDecomposition([[1,2],[3,4]])</code>→cores [1,2,2] & [2,2,1]　<code>tensorTrainDecomposition(2×2×2)</code>→3 cores, 重构<1e−10<br><b>新候选11·CP</b>：<code>cpDecomposition([[1,2],[3,4]],1)</code>→relerr 0.066816 (=σ₂/‖T‖)　<code>cpDecomposition(2×2×2,3)</code>→relerr~1e−11（精确）<br><b>新候选12</b>：<code>multipleHarmonicNumber(3,[1,1])</code>→1　<code>eulerSum(2)</code>→2.404098 (2ζ(3))　<code>eulerSum(3)</code>→1.352904 (5/4ζ(4))',
+        "数论": '<code>gcd(12,18)</code>　<code>lcm(4,6)</code>　<code>isPrime(97)</code>　<code>factor(360)</code>　<code>primes(20)</code><br><code>modpow(2,10,1000)</code>　<code>phi(12)</code>　<code>modinv(3,7)</code>　<code>crt([2,3],[3,5])</code><br><b>伪素数</b>：<code>isPseudoprime(341)</code>（Fermat 伪素数，默认底 2）　<code>isStrongPseudoprime(2047)</code>（强伪素数 = Miller–Rabin 一轮）<br><b>完全数</b>：<code>multiperfect(120)</code> → 3　<code>isFermatPrime(4)</code>（Pépin 检验）　<code>carmichael(561)</code>（Korselt 判据）<br><b>奇怪数</b>：<code>isWeird(70)</code>→true　<code>isSemiperfect(12)</code>→true　<code>weirdNumbers(6)</code> → [70,836,4030,5830,7192,7912]<br><b>四平方和</b>：<code>fourSquares(2019)</code> → [0,1,13,43]　<b>Erdős–Straus</b>：<code>erdosStraus(5)</code> → [2,4,20]（4/n=1/x+1/y+1/z）<br><b>Carmichael λ</b>：<code>carmichaelLambda(12)</code> → 2　<code>carmichaelLambda(8)</code> → 2（φ(8)=4）　别名 <code>lambdaFn</code><br><b>Farey</b>：<code>fareySequence(5)</code>　<code>egyptianFraction(3,7)</code> → <code>1/3 + 1/11 + 1/231</code>　<code>sternBrocotPath(2,3)</code> → <code>LR</code>　<code>midyCheck(7)</code><br><b>数论函数</b>：<code>omega(12)</code>→2　<code>jordanTotient(2,4)</code>→12　<code>dedekindPsi(6)</code>→12　<code>divisorProduct(12)</code>→1728<br><code>ramanujanSum(4,2)</code>→-2　<code>leftFactorial(5)</code>→34　<code>dedekindSum(1,3)</code>→1/18<br><b>Bostan–Mori</b>：<code>bostanMori([0,1],[1,-1,-1],10)</code> → 55　<code>berlekampMassey([0,1,1,2,3,5,8,13])</code> → [1,1]<br><b>元胞自动机</b>：<code>elementaryCA(30, 9, 3)</code>　<code>ruleBits(30)</code> → 00011110<br><b>PSLQ</b>：<code>pslq([Math.log(6), Math.log(2), Math.log(3)])</code> → [-1,1,1]　<code>pslq([1, π, π²])</code> → []<br><b>Euler–Maclaurin</b>：<code>eulerMaclaurin("x^2", 1, 100, 2)</code> → 338350　<b>Chudnovsky</b>：<code>chudnovsky(30)</code> → π 前 30 位<br><b>Doomsday</b>：<code>doomsday(2024,1,1)</code> → Monday　<b>数字和</b>：<code>digitSum(1234)</code>→10　<code>digitalRoot(999)</code>→9　<code>castingNines(1234)</code>→1　<code>castingSevens(100)</code>→2<br><b>算术导数</b>：<code>arithDeriv(12)</code> → 16<br><b>数位</b>：<code>integerDigits(1234)</code>→[1,2,3,4]　<code>fromDigits([1,2,3])</code>→123　<code>integerReverse(1234)</code>→4321　<code>integerExponent(12,2)</code>→2　<code>numberDigit(1234,2)</code>→2　<code>integerString(255,16)</code>→ff<br><b>数论谓词</b>：<code>isComposite(12)</code>　<code>isSquareFree(30)</code>　<code>isPrimePower(27)</code>　<code>extendedGCD(12,18)</code>→[6,-1,1]　<code>primitiveRootList(7)</code>→[3,5]　<code>powerModList(2,3,5)</code>→[3]　<code>partitionsQ(10)</code>→10　<code>frobeniusNumber(6,9,20)</code>→43　<code>squaresR(4,4)</code>→24　<code>perfectNumber(5)</code>→33550336<br><b>解析数论</b>：<code>dirichletEta(2)</code>→0.822467　<code>dirichletLambda(2)</code>→1.2337　<code>dirichletBeta(2)</code>→0.915966　<code>dirichletL(2,[1,0,-1,0])</code>→0.915966　<code>primeZetaP(2)</code>→0.452247<br><code>logIntegral(10)</code>→6.1656　<code>lerchPhi(0.5,2,1)</code>→1.16448　<code>ramanujanTau(2)</code>→-24　<code>riemannSiegelZ(14.134725)</code>→0　<code>zetaZero(1)</code>→14.134725　<code>zetaZero(10)</code>→49.773832<br><code>dirichletConvolve</code>　<code>dirichletTransform</code>　<code>discreteConvolve</code><br><b>Ramanujan τ 的 L 函数</b>：<code>ramanujanTauTheta(1)</code>→-0.12635　<code>ramanujanTauL(14)</code>→0.99858　<code>ramanujanTauZ(1)</code>→0.81943<br><b>Dirichlet 特征</b>：<code>dirichletCharacter(7,2,3)</code>→0.5+0.866i　<code>dirichletCharacter(7,4,3)</code>→-1　<code>dirichletCharacter(7,2)</code>→全表<br><b>DTFT</b>：<code>fourierSequenceTransform([0,1],pi/2)</code>→0.39894i<br><b>数字表示</b>：<code>fromContinuedFraction([3,7,15,1])</code>→355/113　<code>realDigits(12345)</code>→[[1,2,3,4,5],5]　<code>mantissaExponent(12345.678)</code>→[0.12345678,5]　<code>numberExpand(123)</code>→[100,20,3]　<code>baseForm(255,16)</code>→16^^ff　<code>numberForm(pi,5)</code>→3.1416　<code>percentForm(0.25)</code>→25%<br><code>integerName(35)</code>→thirty-five　<code>romanNumeral(1994)</code>→MCMXCIV　<code>fromRomanNumeral("mcmxciv")</code>→1994　<code>numberDecompose(123,[100,10,1])</code>→[1,2,3]　<code>numberCompose([1,2,3],[100,10,1])</code>→123　<code>mixedRadix(100,[2,3,4])</code>→[4,0,1,0]<br><b>素数/同余/加法补件</b>：<code>mersennePrimeExponent(10)</code>→89　<code>partitionsP(10)</code>→42　<code>primitivePolynomialQ([1,0,1,1],2)</code>→true　<code>powersRepresentations(100,2,2)</code>→[[0,10],[6,8]]　<code>frobeniusSolve([2,3,4],6)</code>→[[0,2,0],[1,0,1],[3,0,0]]　<code>randomPrime(10)</code><br><b>代数数论·一</b>：<code>dedekindEta(i)</code>→0.768225　<code>ellipticTheta(3,0,0.5)</code>→2.128937　<code>rootOfUnityQ((1+i)/sqrt(2))</code>→true　<code>rootApproximant(sqrt(2))</code>→[1,0,-2]　<code>isolatingInterval([1,0,-2])</code>　<code>numberFieldSignature([1,0,0,-2])</code>→[1,1]　<code>numberFieldDiscriminant([1,0,0,-2])</code>→-108　<code>root([1,0,-2],1)</code>→-1.414214<br><b>代数数论·二（A组）</b>：<code>algebraicNumberTrace([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberNorm([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberPolynomial([1,0,0,-2],[1,1,0])</code>→x + 1　<code>algebraicIntegerQ([1,1,-2,8],[0,0.5,0.5])</code>→true　<code>algebraicUnitQ([1,0,0,-2],[1,-1,0])</code>→true　<code>rootReduce(sqrt(2)+sqrt(3))</code>→[1,0,-10,0,1]<br><b>代数数论·三（整基 Round 2）</b>：<code>numberFieldIntegralBasis([1,1,-2,8])</code>→[[1,0,0],[0,0.5,0.5],[0,0,1]]　<code>numberFieldIntegralBasis([1,0,-5])</code>→[[0.5,0.5],[0,1]]　<code>numberFieldDiscriminant([1,1,-2,8])</code>→-503　<code>algebraicNumberDenominator([1,0,0,-2],[0.5,0.5,0])</code>→2<br><b>ToRadicals</b>：<code>toRadicals([1,0,-2])</code>→["(0 - sqrt(8))/2","(0 + sqrt(8))/2"]　<code>toRadicals([1,0,0,-2])</code>→[(2)^(1/3)+0+0, …]　<code>toRadicals([1,0,-3,1])</code>→三角式　（1–3 次）<br><b>代数数论·五</b>：<code>numberFieldRootsOfUnity([1,0,1])</code>→[−i,1,i,−1]　<code>numberFieldRootsOfUnity([1,0,0,0,1])</code>→8 个 ζ8^k　<code>numberFieldRootsOfUnity([1,0,0,-2])</code>→[1,−1]<br><b>pO_K 分解</b>：<code>primeIdealFactor([1,0,5],2)</code>→[[2,1,[1,1]]]　<code>primeIdealFactor([1,0,0,-2],2)</code>→[[3,1,[0,1]]]　<code>primeIdealFactor([1,1,-2,8],5)</code>→[[1,1,[1,1]],[1,2,[3,0,1]]]<br><b>类数</b>：<code>numberFieldClassNumber([1,0,5])</code>→2　<code>numberFieldClassNumber([1,0,0,-2])</code>→1　<code>numberFieldClassNumber([1,0,23])</code>→3　<code>numberFieldClassNumber([1,0,-10])</code>→2<br><b>调子/基本单位</b>：<code>numberFieldRegulator([1,0,-2])</code>→0.881374　<code>numberFieldRegulator([1,0,0,-2])</code>→1.347377　<code>numberFieldRegulator([1,0,0,0,1])</code>→1.762747　<code>numberFieldFundamentalUnits([1,0,-2])</code>→[[-1,-1]]<br><b>范数代表</b>：<code>numberFieldNormRepresentatives([1,0,5],2)</code>→[]　<code>numberFieldNormRepresentatives([1,0,5],5)</code>→[[0,-1]]　<code>numberFieldNormRepresentatives([1,0,-2],2)</code>→[[-2,-1]]<br><b>对象型</b>：<code>algebraicNumber([1,0,0,-2],[0,1,0])</code>→1.259921　<code>toNumberField([1,0,0,-2],[0,1,0])</code>→[1,0,0,-2]　<code>gaussianIntegers(5)</code>→[[1,2,1],[1,-2,1]]　<code>extension("Sqrt[2]")</code>→sqrt(2)<br><b>Galois 上同调（有限群）</b>：<code>groupCohomology(groupSymmetric(3),2,3)</code>→[1,1,1,1]　<code>groupCohomology(dihedralGroup(4),2,2)</code>→[1,2,3]　<code>groupCohomology(groupSymmetric(3),3,3)</code>→[1,0,0,1]　<code>groupCohomology(G,p,n,act)</code>：act=|G| 个 r×r 矩阵（一般 G-模，缺省平凡 1 维）　<code>groupCohomologyZ(groupSymmetric(3),4)</code>→[Z,0,Z/2,0,Z/6]（整系数）<br><b>新候选1</b>：<code>eulerPhiInverse(4)</code>→[5,8,10,12]　<code>radicalInverse(5,3)</code>→7/9　<code>simplexVolume([[0,0,0],[1,0,0],[0,1,0],[0,0,1]])</code>→1/6　<code>permutationToTableaux([2,0,1])</code>→{{{0,1},{2}},{{1,3},{2}}}　<code>parkingFunctionCount(3)</code>→16　<code>findExactCover([[1,2],[3],[2,3]])</code>→[0,1]<br><b>新候选2·群论</b>：<code>lowerCentralSeries(groupSymmetric(3))</code>→[6,3]　<code>compositionSeries(groupSymmetric(4))</code>→[24,12,4,2,1]　<code>normalClosure(groupSymmetric(4),{trans})</code>→24　<code>abelianGroupInvariants([[4,0],[0,6]])</code>→[2,12]<br><b>新候选3</b>：<code>calkinWilf(10)</code>→3/5　<code>sternDiatomic(5)</code>→3　<code>sternBrocotFraction("LRL")</code>→3/5　<code>fareyRange(0,1,4)</code>→[0/1,1/4,1/3,1/2,2/3,3/4,1/1]　<code>orderConvexClosure([[1,2],[2,3]],[1,3])</code>→[1,2,3]　<code>reversibleCellularAutomaton(204,5)</code>→true<br><b>新候选4</b>：<code>simplicialHomologyGroup([[0,1],[1,2],[2,0]])</code>→[[0,1,[]],[1,1,[]]]　<code>simplicialHomologyGroup(RP²: 10 三角)</code>→H1=Z/2　<code>molienSeries(groupSymmetric(3),8)</code>→[1,1,2,3,4,5,7,8,10]<br><b>新候选5·MZV</b>：<code>multipleZeta([2,1])</code>→1.20148 (ζ(3))　<code>multipleZetaStar([2,1])</code>→2.40354　<code>stuffleProductExpand([2],[1])</code>→[2,1]+[1,2]+[3]　<code>shuffleProductExpand([1,2],[3])</code>→3 项　<code>multipleHarmonicStarNumber(4,[1])</code>→2.08333<br><b>新候选6</b>：<code>misiurewiczPoints(3,2)</code>→[-2]　<code>misiurewiczPoints(4,2)</code>→{-2,±i}　<code>misiurewiczPoints(4,3)</code>→−1.543689…及一对共轭<br><b>新候选7</b>：<code>dyckWords(3)</code>→5 个（Catalan）　<code>dyckWordQ("(())")</code>→true　<code>groupHomomorphism(S3,S3,id)</code>→bijective　符号映射 S3→Z2 → kernel 3, image 2<br><b>新候选8</b>：<code>barnesMultipleZeta(3,1,[1,1])</code>→1.644934 (=ζ(2))　<code>barnesMultipleZeta(4,1,[1,1])</code>→1.202057 (=ζ(3))　<code>barnesMultipleZeta(4,1,[1,1,1])</code>→1.423286<br><b>新候选9</b>：<code>tuckerDecomposition([[1,2],[3,4]])</code>→core=diag(±5.465,±0.366)　<code>tuckerDecomposition(2×2×2)</code>→重构误差<1e−10<br><b>新候选10·KB</b>：<code>knuthBendixCompletion(eqs, {maxSteps, maxRules, maxWeight, reverseLex})</code>（全可省略，默认为 ∞）　<code>findEquationalProof(axioms, goal, opts)</code>　<code>termVar/termConst/termFun</code>　同权等式走 ordered rewriting（实例按项序定向）　例：对合 f(f(x))=x → 证 f⁴(x)=x；a=c,c=b → 证 a=b；群公理 100 步 → 证 x·x⁻¹=e、x·e=x；半格 75 步收敛<br><b>新候选10</b>：<code>tensorTrainDecomposition([[1,2],[3,4]])</code>→cores [1,2,2] & [2,2,1]　<code>tensorTrainDecomposition(2×2×2)</code>→3 cores, 重构<1e−10<br><b>新候选11·CP</b>：<code>cpDecomposition([[1,2],[3,4]],1)</code>→relerr 0.066816 (=σ₂/‖T‖)　<code>cpDecomposition(2×2×2,3)</code>→relerr~1e−11（精确）<br><b>新候选12</b>：<code>multipleHarmonicNumber(3,[1,1])</code>→1　<code>eulerSum(2)</code>→2.404098 (2ζ(3))　<code>eulerSum(3)</code>→1.352904 (5/4ζ(4))',
         "统计": "<code>sum(1,2,3)</code>　<code>avg(2,4,6)</code>　<code>median(3,1,2)</code><br><code>stdev(...)</code> 总体标准差　<code>stdevs(...)</code> 样本标准差　<code>varp</code>/<code>vars</code>",
         "集合": "<code>setUnion([1,2],[2,3])</code>　<code>setInter</code>　<code>setDiff</code><br><code>setSubset</code>　<code>setSize</code>　<code>setIn</code>　<code>setPow</code>　<code>setEq</code><br><b>容斥</b>：<code>inclusionExclusion([1,2,3],[2,3,4],[3,4,5])</code> → 5<br>支持嵌套：<code>setUnion([[1],[2]],[[2],[3]])</code>",
         "量纲": "自由阿贝尔群：<code>qmul(u(m),u(s))</code> → <code>m·s</code>　<code>qdiv(u(m),u(s))</code> → <code>m/s</code><br><code>qstr(...)</code> 显示　<code>v(x)</code> 变量　<code>u(m)</code> 单位<br>物理单位：<code>pu(1,\\'km\\')</code>　<code>puAdd</code>　<code>puConvert(pu(1,\\'km\\'),\\'m\\')</code>",
@@ -58238,6 +58238,213 @@ const CALC_FN = (() => {
                 prevRank = rk;
             }
             return dims;
+        },
+        groupCohomologyZ: (G, n) => {
+            if (!G || !G.elements || !G.op) throw new Error("groupCohomologyZ: 需要群对象");
+            const els = G.elements, D = els.length, id = G.id;
+            const idx = new Map;
+            els.forEach((e, i) => idx.set(e, i));
+            const idIdx = idx.get(id);
+            const mt = Array.from({
+                length: D
+            }, (_, i) => Array.from({
+                length: D
+            }, (_, j) => idx.get(G.op[els[i] + "|" + els[j]])));
+            const ne = [];
+            for (let i = 0; i < D; i++) if (i !== idIdx) ne.push(i);
+            const m = ne.length;
+            if (m === 0) {
+                const out = [ "Z" ];
+                for (let k = 1; k <= n; k++) out.push("0");
+                return out;
+            }
+            const posOf = new Map;
+            ne.forEach((v, i) => posOf.set(v, i));
+            const powm = k => {
+                let q = 1;
+                for (let i = 0; i < k; i++) q *= m;
+                return q;
+            };
+            const decode = (code, len) => {
+                const t = new Array(len);
+                for (let i = len - 1; i >= 0; i--) {
+                    t[i] = ne[code % m];
+                    code = Math.floor(code / m);
+                }
+                return t;
+            };
+            const encode = t => {
+                let c = 0;
+                for (const x of t) c = c * m + posOf.get(x);
+                return c;
+            };
+            const buildD = k => {
+                const rowsT = powm(k + 1), colsT = powm(k);
+                const Mx = [];
+                for (let code = 0; code < rowsT; code++) {
+                    const t = decode(code, k + 1);
+                    const row = new Array(colsT).fill(0);
+                    row[encode(t.slice(1))] += 1;
+                    for (let i = 0; i < k; i++) {
+                        const mg = mt[t[i]][t[i + 1]];
+                        if (mg === idIdx) continue;
+                        const c2 = encode(t.slice(0, i).concat([ mg ], t.slice(i + 2)));
+                        row[c2] += i % 2 === 0 ? -1 : 1;
+                    }
+                    row[encode(t.slice(0, k))] += (k + 1) % 2 === 0 ? 1 : -1;
+                    Mx.push(row);
+                }
+                return Mx;
+            };
+            const snfUV = Ain => {
+                const m0 = Ain.length, n0 = Ain[0].length;
+                const M = Ain.map(r => r.map(x => BigInt(x)));
+                const U = Array.from({
+                    length: m0
+                }, (_, i) => Array.from({
+                    length: m0
+                }, (_, j) => i === j ? 1n : 0n));
+                const V = Array.from({
+                    length: n0
+                }, (_, i) => Array.from({
+                    length: n0
+                }, (_, j) => i === j ? 1n : 0n));
+                const Vi = Array.from({
+                    length: n0
+                }, (_, i) => Array.from({
+                    length: n0
+                }, (_, j) => i === j ? 1n : 0n));
+                const swapR = (i, j) => {
+                    [M[i], M[j]] = [ M[j], M[i] ];
+                    [U[i], U[j]] = [ U[j], U[i] ];
+                };
+                const swapC = (i, j) => {
+                    for (let r2 = 0; r2 < m0; r2++) {
+                        const t2 = M[r2][i];
+                        M[r2][i] = M[r2][j];
+                        M[r2][j] = t2;
+                    }
+                    for (let r2 = 0; r2 < n0; r2++) {
+                        const t2 = V[r2][i];
+                        V[r2][i] = V[r2][j];
+                        V[r2][j] = t2;
+                    }
+                    [Vi[i], Vi[j]] = [ Vi[j], Vi[i] ];
+                };
+                const addRow = (i, kk, q) => {
+                    for (let j = 0; j < n0; j++) M[i][j] += q * M[kk][j];
+                    for (let j = 0; j < m0; j++) U[i][j] += q * U[kk][j];
+                };
+                const addCol = (i, kk, q) => {
+                    for (let r2 = 0; r2 < m0; r2++) M[r2][i] += q * M[r2][kk];
+                    for (let r2 = 0; r2 < n0; r2++) V[r2][i] += q * V[r2][kk];
+                    for (let c2 = 0; c2 < n0; c2++) Vi[kk][c2] -= q * Vi[i][c2];
+                };
+                const rr = Math.min(m0, n0);
+                for (let k = 0; k < rr; k++) {
+                    let guard = 0;
+                    while (guard++ < 2e4) {
+                        let bi = -1, bj = -1, bv = 0n;
+                        for (let i = k; i < m0; i++) for (let j = k; j < n0; j++) {
+                            const x = M[i][j];
+                            if (x === 0n) continue;
+                            const ab = x < 0n ? -x : x;
+                            if (bi < 0 || ab < bv) {
+                                bv = ab;
+                                bi = i;
+                                bj = j;
+                            }
+                        }
+                        if (bi < 0) break;
+                        if (bi !== k) swapR(k, bi);
+                        if (bj !== k) swapC(k, bj);
+                        if (M[k][k] < 0n) {
+                            for (let j = k; j < n0; j++) M[k][j] = -M[k][j];
+                            for (let j = 0; j < m0; j++) U[k][j] = -U[k][j];
+                        }
+                        let go = true;
+                        while (go) {
+                            go = false;
+                            for (let i = k + 1; i < m0; i++) if (M[i][k] !== 0n) {
+                                const q = M[i][k] / M[k][k];
+                                if (q !== 0n) addRow(i, k, -q);
+                                if (M[i][k] !== 0n) {
+                                    swapR(k, i);
+                                    go = true;
+                                    break;
+                                }
+                            }
+                        }
+                        go = true;
+                        while (go) {
+                            go = false;
+                            for (let j = k + 1; j < n0; j++) if (M[k][j] !== 0n) {
+                                const q = M[k][j] / M[k][k];
+                                if (q !== 0n) addCol(j, k, -q);
+                                if (M[k][j] !== 0n) {
+                                    swapC(k, j);
+                                    go = true;
+                                    break;
+                                }
+                            }
+                        }
+                        let bad = -1;
+                        for (let i = k + 1; i < m0 && bad < 0; i++) for (let j = k + 1; j < n0; j++) if (M[i][j] % M[k][k] !== 0n) {
+                            bad = i;
+                            break;
+                        }
+                        if (bad >= 0) {
+                            addRow(k, bad, 1n);
+                            continue;
+                        }
+                        break;
+                    }
+                }
+                let rank = 0;
+                for (let i = 0; i < rr; i++) if (M[i][i] !== 0n) rank++;
+                return {
+                    M: M,
+                    U: U,
+                    V: V,
+                    Vi: Vi,
+                    rank: rank
+                };
+            };
+            const diffs = [];
+            for (let k = 0; k <= n; k++) diffs.push(buildD(k));
+            const out = [ "Z" ];
+            for (let k = 1; k <= n; k++) {
+                const dk = diffs[k];
+                const Dk = powm(k);
+                const S = snfUV(dk);
+                const rk = S.rank;
+                const dp = diffs[k - 1];
+                const ncol = dp[0].length;
+                const Kdim = Dk - rk;
+                const Cmat = Array.from({
+                    length: Kdim
+                }, () => new Array(ncol).fill(0n));
+                for (let j2 = 0; j2 < ncol; j2++) {
+                    const y = new Array(Dk).fill(0n);
+                    for (let r2 = 0; r2 < Dk; r2++) {
+                        let s2 = 0n;
+                        for (let c2 = 0; c2 < Dk; c2++) s2 += S.Vi[r2][c2] * BigInt(dp[c2][j2]);
+                        y[r2] = s2;
+                    }
+                    for (let i2 = 0; i2 < Kdim; i2++) Cmat[i2][j2] = y[rk + i2];
+                }
+                let diag = [];
+                if (Kdim > 0 && ncol > 0) {
+                    const S2 = snfUV(Cmat.map(r => r.map(x => Number(x))));
+                    for (let i2 = 0; i2 < Math.min(Kdim, ncol); i2++) {
+                        const d2 = S2.M[i2][i2];
+                        if (d2 !== 0n) diag.push(d2 < 0n ? -d2 : d2);
+                    }
+                }
+                const invs = diag.filter(x => x !== 1n).map(x => "Z/" + x.toString());
+                out.push(invs.length ? invs.join("+") : "0");
+            }
+            return out;
         },
         isPseudoprime: (n, a) => {
             n = BigInt(n);
