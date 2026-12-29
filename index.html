@@ -99,6 +99,13 @@ body.no-bubble .msg { padding: 0; border: none; background: transparent; border-
 #ntRenderMenu { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 4px 6px; border-bottom: 1px dashed #d9cfbf; font-size: 12px; }
 #ntRenderMenu.hidden { display: none; }
 #ntRenderMenu label { display: inline-flex; align-items: center; gap: 3px; }
+#ntMdView { flex: 1; overflow: auto; border: 1px solid #d9cfbf; border-radius: 6px; padding: 6px 8px; background: #fff; font-size: 13px; line-height: 1.6; }
+#ntMdView.hidden { display: none; }
+#ntMdView pre { position: relative; background: #f7f2e7; padding: 6px; border-radius: 5px; overflow: auto; }
+#ntMdView code { font-family: ui-monospace, monospace; font-size: 12px; }
+.ntMdBtn { position: absolute; top: 2px; right: 4px; font-size: 11px; padding: 0 6px; }
+.ntMdHtmlOut { margin: 4px 0; }
+.ntMdHtmlOut iframe { width: 100%; height: 220px; border: 1px solid #d9cfbf; border-radius: 5px; background: #fff; }
 #contPanel { position: fixed; left: 340px; top: 120px; width: 420px; background: #fffdf8; border: 1px solid #d9cfbf; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.18); z-index: 65; }
 #ct2Head { display: flex; align-items: center; gap: 6px; font-weight: 700; padding: 6px 8px; border-bottom: 1px solid #e6dccb; font-size: 13px; }
 #ct2Head button { font-size: 12px; padding: 2px 8px; }
@@ -399,6 +406,7 @@ details.misc pre { white-space: pre-wrap; font-size: 12px; color: #6b6257; backg
     <label><input type="checkbox" id="ntRenderJS" checked> 运行 JS</label>
     <label><input type="checkbox" id="ntRenderHTML" checked> 渲染 HTML</label>
     <label><input type="checkbox" id="ntRenderCodeOnly"> 仅在代码块渲染</label>
+    <label><input type="checkbox" id="ntRenderMd"> MD 渲染</label>
   </div>
   <div id="ntBody">
     <div id="ntList"></div>
@@ -406,6 +414,7 @@ details.misc pre { white-space: pre-wrap; font-size: 12px; color: #6b6257; backg
       <input id="ntTitle" placeholder="标题" spellcheck="false">
       <textarea id="ntText" placeholder="内容…" spellcheck="false"></textarea>
       <iframe id="ntRender" class="hidden" title="渲染预览"></iframe>
+      <div id="ntMdView" class="hidden"></div>
       <div id="ntCand" class="hidden">
         <div id="ntCandHead"><span id="ntCandIdx">1/1</span><button id="ntCandPrev" type="button" title="上一个候选">←</button><button id="ntCandNext" type="button" title="下一个候选">→</button><button id="ntCandUse" type="button">采用</button><button id="ntCandMore" type="button" title="再抽一张候选">再抽一张</button><button id="ntCandDel" type="button" title="删除当前候选">删除</button><button id="ntCandClose" type="button">×</button></div>
         <div id="ntCandText"></div>
@@ -2570,7 +2579,8 @@ function noteRenderOpts() {
         formula: true,
         js: true,
         html: true,
-        codeOnly: false
+        codeOnly: false,
+        md: false
     };
     try {
         return Object.assign({}, def, JSON.parse(localStorage.getItem(NOTE_RENDER_KEY) || "{}"));
@@ -2597,6 +2607,8 @@ function noteRenderSyncUI() {
     if (c3) c3.checked = !!o.html;
     const c4 = $("ntRenderCodeOnly");
     if (c4) c4.checked = !!o.codeOnly;
+    const c5 = $("ntRenderMd");
+    if (c5) c5.checked = !!o.md;
 }
 
 function noteRenderSrc(o) {
@@ -2657,16 +2669,18 @@ function noteRenderLatex(f) {
 }
 
 function noteRenderRefresh() {
+    noteMdViewRefresh();
     const f = $("ntRender"), ta = $("ntText");
     if (!f || !ta) return;
     const o = noteRenderOpts();
-    if (!o.on) {
+    if (!(o.on && o.html && !o.codeOnly)) {
         f.classList.add("hidden");
         return;
     }
     f.classList.remove("hidden");
-    const src2 = noteRenderSrc(o);
-    const key = src2 + "\0" + JSON.stringify(o);
+    let src2 = ta.value || "";
+    if (!o.js) src2 = src2.replace(/<script[\s\S]*?<\/script\s*>/gi, "");
+    const key = src2 + "\0" + o.js;
     if (f._last === key) return;
     f._last = key;
     f.srcdoc = src2;
@@ -2675,6 +2689,160 @@ function noteRenderRefresh() {
 function noteRenderShow() {
     noteRenderSyncUI();
     noteRenderRefresh();
+}
+
+function noteFencedBlocks(text) {
+    const re = /```[^\n]*\n([\s\S]*?)```/g;
+    const out = [];
+    let m;
+    while (m = re.exec(text)) {
+        out.push({
+            start: m.index,
+            end: re.lastIndex,
+            code: m[1],
+            lang: (m[0].match(/^```([^\n]*)/) || [])[1].trim().toLowerCase()
+        });
+    }
+    return out;
+}
+
+function noteFmtVal(v) {
+    try {
+        if (typeof v === "string") return v;
+        const j = JSON.stringify(v);
+        return j === undefined ? String(v) : j;
+    } catch (e) {
+        return String(v);
+    }
+}
+
+function noteRunJs(code) {
+    const logs = [];
+    const orig = console.log;
+    try {
+        console.log = function() {
+            logs.push(Array.prototype.map.call(arguments, noteFmtVal).join(" "));
+        };
+        let r;
+        try {
+            r = new Function('"use strict";return (' + code + ")")();
+        } catch (e1) {
+            r = new Function(code)();
+        }
+        let out = "";
+        if (r !== undefined) out += noteFmtVal(r);
+        if (logs.length) out += (out ? "\n" : "") + logs.join("\n");
+        return out || "(undefined)";
+    } catch (e) {
+        return "Error: " + (e && e.message || e);
+    } finally {
+        console.log = orig;
+    }
+}
+
+function noteSetRunResult(idx, out) {
+    const ta = $("ntText");
+    if (!ta) return;
+    const t = ta.value;
+    const bs = noteFencedBlocks(t);
+    const b = bs[idx];
+    if (!b) return;
+    const block = "```\n" + out + "\n```";
+    const rest = t.slice(b.end);
+    const m = rest.match(/^\s*```\s*\n[\s\S]*?```\s*\n?/);
+    const tail = m ? rest.slice(m[0].length) : rest.replace(/^\n+/, "");
+    ntHistPush();
+    ta.value = t.slice(0, b.end) + "\n\n" + block + "\n" + tail;
+    noteRenderRefresh();
+}
+
+function noteMdBtn(pre, label, fn) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "ntMdBtn";
+    b.textContent = label;
+    b.onclick = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        fn();
+    };
+    pre.appendChild(b);
+}
+
+function noteMdViewRefresh() {
+    const box = $("ntMdView"), ta = $("ntText");
+    if (!box || !ta) return;
+    const o = noteRenderOpts();
+    if (!o.on || !o.md) {
+        box.classList.add("hidden");
+        return;
+    }
+    box.classList.remove("hidden");
+    const mdText = ta.value || "";
+    const key = mdText + "\0" + JSON.stringify(o);
+    if (box._last === key) return;
+    box._last = key;
+    box.innerHTML = window.marked && typeof window.marked.parse === "function" ? window.marked.parse(mdText) : "<pre>" + mdText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</pre>";
+    const bs = noteFencedBlocks(mdText);
+    let bi = 0;
+    box.querySelectorAll("pre").forEach(pre => {
+        const codeEl = pre.querySelector("code");
+        if (!codeEl) return;
+        const ct = (codeEl.textContent || "").trim();
+        while (bi < bs.length && bs[bi].code.trim() !== ct) bi++;
+        if (bi >= bs.length) return;
+        const idx = bi;
+        bi++;
+        const cm = (codeEl.className || "").match(/language-([\w+-]+)/);
+        const lang = cm ? cm[1].toLowerCase() : bs[idx].lang || "";
+        if ((lang === "js" || lang === "javascript") && o.js) {
+            noteMdBtn(pre, "运行", () => {
+                noteSetRunResult(idx, noteRunJs(codeEl.textContent));
+            });
+        } else if ((lang === "html" || lang === "htm") && o.html) {
+            noteMdBtn(pre, "渲染", () => {
+                const nx = pre.nextElementSibling;
+                if (nx && nx.className === "ntMdHtmlOut") {
+                    nx.remove();
+                    return;
+                }
+                const d = document.createElement("div");
+                d.className = "ntMdHtmlOut";
+                const fr = document.createElement("iframe");
+                let s = codeEl.textContent || "";
+                if (!o.js) s = s.replace(/<script[\s\S]*?<\/script\s*>/gi, "");
+                fr.srcdoc = s;
+                fr.onload = () => noteRenderLatex(fr);
+                d.appendChild(fr);
+                pre.parentNode.insertBefore(d, pre.nextSibling);
+            });
+        }
+    });
+    if (o.formula && typeof window.renderMathInElement === "function") {
+        try {
+            window.renderMathInElement(box, {
+                delimiters: [ {
+                    left: "$$",
+                    right: "$$",
+                    display: true
+                }, {
+                    left: "\\[",
+                    right: "\\]",
+                    display: true
+                }, {
+                    left: "$",
+                    right: "$",
+                    display: false
+                }, {
+                    left: "\\(",
+                    right: "\\)",
+                    display: false
+                } ],
+                throwOnError: false,
+                ignoredTags: [ "script", "noscript", "style", "textarea", "pre", "code" ]
+            });
+        } catch (e) {}
+    }
 }
 
 const HELP_INTRO = {
@@ -2909,7 +3077,7 @@ const HELP_TREE = {
         "函数": "sin cos tan asin acos atan ln log10 log2 exp sqrt abs floor ceil round trunc sign<br><code>sin(PI/2)</code>　<code>log(exp(1))</code>",
         "常量": "<code>PI</code>　<code>E</code>",
         "组合数学": "<code>fact(5)</code> 阶乘　<code>C(5,2)</code> 组合　<code>P(5,2)</code> 排列",
-        "数论": '<code>gcd(12,18)</code>　<code>lcm(4,6)</code>　<code>isPrime(97)</code>　<code>factor(360)</code>　<code>primes(20)</code><br><code>modpow(2,10,1000)</code>　<code>phi(12)</code>　<code>modinv(3,7)</code>　<code>crt([2,3],[3,5])</code><br><b>伪素数</b>：<code>isPseudoprime(341)</code>（Fermat 伪素数，默认底 2）　<code>isStrongPseudoprime(2047)</code>（强伪素数 = Miller–Rabin 一轮）<br><b>完全数</b>：<code>multiperfect(120)</code> → 3　<code>isFermatPrime(4)</code>（Pépin 检验）　<code>carmichael(561)</code>（Korselt 判据）<br><b>奇怪数</b>：<code>isWeird(70)</code>→true　<code>isSemiperfect(12)</code>→true　<code>weirdNumbers(6)</code> → [70,836,4030,5830,7192,7912]<br><b>四平方和</b>：<code>fourSquares(2019)</code> → [0,1,13,43]　<b>Erdős–Straus</b>：<code>erdosStraus(5)</code> → [2,4,20]（4/n=1/x+1/y+1/z）<br><b>Carmichael λ</b>：<code>carmichaelLambda(12)</code> → 2　<code>carmichaelLambda(8)</code> → 2（φ(8)=4）　别名 <code>lambdaFn</code><br><b>Farey</b>：<code>fareySequence(5)</code>　<code>egyptianFraction(3,7)</code> → <code>1/3 + 1/11 + 1/231</code>　<code>sternBrocotPath(2,3)</code> → <code>LR</code>　<code>midyCheck(7)</code><br><b>数论函数</b>：<code>omega(12)</code>→2　<code>jordanTotient(2,4)</code>→12　<code>dedekindPsi(6)</code>→12　<code>divisorProduct(12)</code>→1728<br><code>ramanujanSum(4,2)</code>→-2　<code>leftFactorial(5)</code>→34　<code>dedekindSum(1,3)</code>→1/18<br><b>Bostan–Mori</b>：<code>bostanMori([0,1],[1,-1,-1],10)</code> → 55　<code>berlekampMassey([0,1,1,2,3,5,8,13])</code> → [1,1]<br><b>元胞自动机</b>：<code>elementaryCA(30, 9, 3)</code>　<code>ruleBits(30)</code> → 00011110<br><b>PSLQ</b>：<code>pslq([Math.log(6), Math.log(2), Math.log(3)])</code> → [-1,1,1]　<code>pslq([1, π, π²])</code> → []<br><b>Euler–Maclaurin</b>：<code>eulerMaclaurin("x^2", 1, 100, 2)</code> → 338350　<b>Chudnovsky</b>：<code>chudnovsky(30)</code> → π 前 30 位<br><b>Doomsday</b>：<code>doomsday(2024,1,1)</code> → Monday　<b>数字和</b>：<code>digitSum(1234)</code>→10　<code>digitalRoot(999)</code>→9　<code>castingNines(1234)</code>→1　<code>castingSevens(100)</code>→2<br><b>算术导数</b>：<code>arithDeriv(12)</code> → 16<br><b>数位</b>：<code>integerDigits(1234)</code>→[1,2,3,4]　<code>fromDigits([1,2,3])</code>→123　<code>integerReverse(1234)</code>→4321　<code>integerExponent(12,2)</code>→2　<code>numberDigit(1234,2)</code>→2　<code>integerString(255,16)</code>→ff<br><b>数论谓词</b>：<code>isComposite(12)</code>　<code>isSquareFree(30)</code>　<code>isPrimePower(27)</code>　<code>extendedGCD(12,18)</code>→[6,-1,1]　<code>primitiveRootList(7)</code>→[3,5]　<code>powerModList(2,3,5)</code>→[3]　<code>partitionsQ(10)</code>→10　<code>frobeniusNumber(6,9,20)</code>→43　<code>squaresR(4,4)</code>→24　<code>perfectNumber(5)</code>→33550336<br><b>解析数论</b>：<code>dirichletEta(2)</code>→0.822467　<code>dirichletLambda(2)</code>→1.2337　<code>dirichletBeta(2)</code>→0.915966　<code>dirichletL(2,[1,0,-1,0])</code>→0.915966　<code>primeZetaP(2)</code>→0.452247<br><code>logIntegral(10)</code>→6.1656　<code>lerchPhi(0.5,2,1)</code>→1.16448　<code>ramanujanTau(2)</code>→-24　<code>riemannSiegelZ(14.134725)</code>→0　<code>zetaZero(1)</code>→14.134725　<code>zetaZero(10)</code>→49.773832<br><code>dirichletConvolve</code>　<code>dirichletTransform</code>　<code>discreteConvolve</code><br><b>Ramanujan τ 的 L 函数</b>：<code>ramanujanTauTheta(1)</code>→-0.12635　<code>ramanujanTauL(14)</code>→0.99858　<code>ramanujanTauZ(1)</code>→0.81943<br><b>Dirichlet 特征</b>：<code>dirichletCharacter(7,2,3)</code>→0.5+0.866i　<code>dirichletCharacter(7,4,3)</code>→-1　<code>dirichletCharacter(7,2)</code>→全表<br><b>DTFT</b>：<code>fourierSequenceTransform([0,1],pi/2)</code>→0.39894i<br><b>数字表示</b>：<code>fromContinuedFraction([3,7,15,1])</code>→355/113　<code>realDigits(12345)</code>→[[1,2,3,4,5],5]　<code>mantissaExponent(12345.678)</code>→[0.12345678,5]　<code>numberExpand(123)</code>→[100,20,3]　<code>baseForm(255,16)</code>→16^^ff　<code>numberForm(pi,5)</code>→3.1416　<code>percentForm(0.25)</code>→25%<br><code>integerName(35)</code>→thirty-five　<code>romanNumeral(1994)</code>→MCMXCIV　<code>fromRomanNumeral("mcmxciv")</code>→1994　<code>numberDecompose(123,[100,10,1])</code>→[1,2,3]　<code>numberCompose([1,2,3],[100,10,1])</code>→123　<code>mixedRadix(100,[2,3,4])</code>→[4,0,1,0]<br><b>素数/同余/加法补件</b>：<code>mersennePrimeExponent(10)</code>→89　<code>partitionsP(10)</code>→42　<code>primitivePolynomialQ([1,0,1,1],2)</code>→true　<code>powersRepresentations(100,2,2)</code>→[[0,10],[6,8]]　<code>frobeniusSolve([2,3,4],6)</code>→[[0,2,0],[1,0,1],[3,0,0]]　<code>randomPrime(10)</code><br><b>代数数论·一</b>：<code>dedekindEta(i)</code>→0.768225　<code>ellipticTheta(3,0,0.5)</code>→2.128937　<code>rootOfUnityQ((1+i)/sqrt(2))</code>→true　<code>rootApproximant(sqrt(2))</code>→[1,0,-2]　<code>isolatingInterval([1,0,-2])</code>　<code>numberFieldSignature([1,0,0,-2])</code>→[1,1]　<code>numberFieldDiscriminant([1,0,0,-2])</code>→-108　<code>root([1,0,-2],1)</code>→-1.414214<br><b>代数数论·二（A组）</b>：<code>algebraicNumberTrace([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberNorm([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberPolynomial([1,0,0,-2],[1,1,0])</code>→x + 1　<code>algebraicIntegerQ([1,1,-2,8],[0,0.5,0.5])</code>→true　<code>algebraicUnitQ([1,0,0,-2],[1,-1,0])</code>→true　<code>rootReduce(sqrt(2)+sqrt(3))</code>→[1,0,-10,0,1]<br><b>代数数论·三（整基 Round 2）</b>：<code>numberFieldIntegralBasis([1,1,-2,8])</code>→[[1,0,0],[0,0.5,0.5],[0,0,1]]　<code>numberFieldIntegralBasis([1,0,-5])</code>→[[0.5,0.5],[0,1]]　<code>numberFieldDiscriminant([1,1,-2,8])</code>→-503　<code>algebraicNumberDenominator([1,0,0,-2],[0.5,0.5,0])</code>→2<br><b>ToRadicals</b>：<code>toRadicals([1,0,-2])</code>→["(0 - sqrt(8))/2","(0 + sqrt(8))/2"]　<code>toRadicals([1,0,0,-2])</code>→[(2)^(1/3)+0+0, …]　<code>toRadicals([1,0,-3,1])</code>→三角式　（1–3 次）<br><b>代数数论·五</b>：<code>numberFieldRootsOfUnity([1,0,1])</code>→[−i,1,i,−1]　<code>numberFieldRootsOfUnity([1,0,0,0,1])</code>→8 个 ζ8^k　<code>numberFieldRootsOfUnity([1,0,0,-2])</code>→[1,−1]<br><b>pO_K 分解</b>：<code>primeIdealFactor([1,0,5],2)</code>→[[2,1,[1,1]]]　<code>primeIdealFactor([1,0,0,-2],2)</code>→[[3,1,[0,1]]]　<code>primeIdealFactor([1,1,-2,8],5)</code>→[[1,1,[1,1]],[1,2,[3,0,1]]]<br><b>类数</b>：<code>numberFieldClassNumber([1,0,5])</code>→2　<code>numberFieldClassNumber([1,0,0,-2])</code>→1　<code>numberFieldClassNumber([1,0,23])</code>→3　<code>numberFieldClassNumber([1,0,-10])</code>→2<br><b>调子/基本单位</b>：<code>numberFieldRegulator([1,0,-2])</code>→0.881374　<code>numberFieldRegulator([1,0,0,-2])</code>→1.347377　<code>numberFieldRegulator([1,0,0,0,1])</code>→1.762747　<code>numberFieldFundamentalUnits([1,0,-2])</code>→[[-1,-1]]<br><b>范数代表</b>：<code>numberFieldNormRepresentatives([1,0,5],2)</code>→[]　<code>numberFieldNormRepresentatives([1,0,5],5)</code>→[[0,-1]]　<code>numberFieldNormRepresentatives([1,0,-2],2)</code>→[[-2,-1]]<br><b>对象型</b>：<code>algebraicNumber([1,0,0,-2],[0,1,0])</code>→1.259921　<code>toNumberField([1,0,0,-2],[0,1,0])</code>→[1,0,0,-2]　<code>gaussianIntegers(5)</code>→[[1,2,1],[1,-2,1]]　<code>extension("Sqrt[2]")</code>→sqrt(2)<br><b>Galois 上同调（有限群）</b>：<code>groupCohomology(groupSymmetric(3),2,3)</code>→[1,1,1,1]　<code>groupCohomology(dihedralGroup(4),2,2)</code>→[1,2,3]　<code>groupCohomology(groupSymmetric(3),3,3)</code>→[1,0,0,1]　<code>groupCohomology(G,p,n,act)</code>：act=|G| 个 r×r 矩阵（一般 G-模，缺省平凡 1 维）　<code>groupCohomologyZ(groupSymmetric(3),4)</code>→[Z,0,Z/2,0,Z/6]（整系数）<br><b>新候选1</b>：<code>eulerPhiInverse(4)</code>→[5,8,10,12]　<code>radicalInverse(5,3)</code>→7/9　<code>simplexVolume([[0,0,0],[1,0,0],[0,1,0],[0,0,1]])</code>→1/6　<code>permutationToTableaux([2,0,1])</code>→{{{0,1},{2}},{{1,3},{2}}}　<code>parkingFunctionCount(3)</code>→16　<code>findExactCover([[1,2],[3],[2,3]])</code>→[0,1]<br><b>新候选2·群论</b>：<code>lowerCentralSeries(groupSymmetric(3))</code>→[6,3]　<code>compositionSeries(groupSymmetric(4))</code>→[24,12,4,2,1]　<code>normalClosure(groupSymmetric(4),{trans})</code>→24　<code>abelianGroupInvariants([[4,0],[0,6]])</code>→[2,12]<br><b>新候选3</b>：<code>calkinWilf(10)</code>→3/5　<code>sternDiatomic(5)</code>→3　<code>sternBrocotFraction("LRL")</code>→3/5　<code>fareyRange(0,1,4)</code>→[0/1,1/4,1/3,1/2,2/3,3/4,1/1]　<code>orderConvexClosure([[1,2],[2,3]],[1,3])</code>→[1,2,3]　<code>reversibleCellularAutomaton(204,5)</code>→true<br><b>新候选4</b>：<code>simplicialHomologyGroup([[0,1],[1,2],[2,0]])</code>→[[0,1,[]],[1,1,[]]]　<code>simplicialHomologyGroup(RP²: 10 三角)</code>→H1=Z/2　<code>molienSeries(groupSymmetric(3),8)</code>→[1,1,2,3,4,5,7,8,10]<br><b>新候选5·MZV</b>：<code>multipleZeta([2,1])</code>→1.20148 (ζ(3))　<code>multipleZetaStar([2,1])</code>→2.40354　<code>stuffleProductExpand([2],[1])</code>→[2,1]+[1,2]+[3]　<code>shuffleProductExpand([1,2],[3])</code>→3 项　<code>multipleHarmonicStarNumber(4,[1])</code>→2.08333<br><b>新候选6</b>：<code>misiurewiczPoints(3,2)</code>→[-2]　<code>misiurewiczPoints(4,2)</code>→{-2,±i}　<code>misiurewiczPoints(4,3)</code>→−1.543689…及一对共轭<br><b>新候选7</b>：<code>dyckWords(3)</code>→5 个（Catalan）　<code>dyckWordQ("(())")</code>→true　<code>groupHomomorphism(S3,S3,id)</code>→bijective　符号映射 S3→Z2 → kernel 3, image 2<br><b>新候选8</b>：<code>barnesMultipleZeta(3,1,[1,1])</code>→1.644934 (=ζ(2))　<code>barnesMultipleZeta(4,1,[1,1])</code>→1.202057 (=ζ(3))　<code>barnesMultipleZeta(4,1,[1,1,1])</code>→1.423286<br><b>新候选9</b>：<code>tuckerDecomposition([[1,2],[3,4]])</code>→core=diag(±5.465,±0.366)　<code>tuckerDecomposition(2×2×2)</code>→重构误差<1e−10<br><b>新候选10·KB</b>：<code>knuthBendixCompletion(eqs, {maxSteps, maxRules, maxWeight, reverseLex})</code>（全可省略，默认为 ∞）　<code>findEquationalProof(axioms, goal, opts)</code>　<code>termVar/termConst/termFun</code>　同权等式走 ordered rewriting（实例按项序定向）　例：对合 f(f(x))=x → 证 f⁴(x)=x；a=c,c=b → 证 a=b；群公理 100 步 → 证 x·x⁻¹=e、x·e=x；半格 75 步收敛<br><b>新候选10</b>：<code>tensorTrainDecomposition([[1,2],[3,4]])</code>→cores [1,2,2] & [2,2,1]　<code>tensorTrainDecomposition(2×2×2)</code>→3 cores, 重构<1e−10<br><b>新候选11·CP</b>：<code>cpDecomposition([[1,2],[3,4]],1)</code>→relerr 0.066816 (=σ₂/‖T‖)　<code>cpDecomposition(2×2×2,3)</code>→relerr~1e−11（精确）<br><b>新候选12</b>：<code>multipleHarmonicNumber(3,[1,1])</code>→1　<code>eulerSum(2)</code>→2.404098 (2ζ(3))　<code>eulerSum(3)</code>→1.352904 (5/4ζ(4))<br><b>新候选13·Takagi</b>：<code>takagiDecomposition([[1,i],[i,1]])</code>→σ=[√2,√2]，U=[[0.92388,0.38268i],[0.38268i,0.92388]]（U Σ Uᵀ = A）',
+        "数论": '<code>gcd(12,18)</code>　<code>lcm(4,6)</code>　<code>isPrime(97)</code>　<code>factor(360)</code>　<code>primes(20)</code><br><code>modpow(2,10,1000)</code>　<code>phi(12)</code>　<code>modinv(3,7)</code>　<code>crt([2,3],[3,5])</code><br><b>伪素数</b>：<code>isPseudoprime(341)</code>（Fermat 伪素数，默认底 2）　<code>isStrongPseudoprime(2047)</code>（强伪素数 = Miller–Rabin 一轮）<br><b>完全数</b>：<code>multiperfect(120)</code> → 3　<code>isFermatPrime(4)</code>（Pépin 检验）　<code>carmichael(561)</code>（Korselt 判据）<br><b>奇怪数</b>：<code>isWeird(70)</code>→true　<code>isSemiperfect(12)</code>→true　<code>weirdNumbers(6)</code> → [70,836,4030,5830,7192,7912]<br><b>四平方和</b>：<code>fourSquares(2019)</code> → [0,1,13,43]　<b>Erdős–Straus</b>：<code>erdosStraus(5)</code> → [2,4,20]（4/n=1/x+1/y+1/z）<br><b>Carmichael λ</b>：<code>carmichaelLambda(12)</code> → 2　<code>carmichaelLambda(8)</code> → 2（φ(8)=4）　别名 <code>lambdaFn</code><br><b>Farey</b>：<code>fareySequence(5)</code>　<code>egyptianFraction(3,7)</code> → <code>1/3 + 1/11 + 1/231</code>　<code>sternBrocotPath(2,3)</code> → <code>LR</code>　<code>midyCheck(7)</code><br><b>数论函数</b>：<code>omega(12)</code>→2　<code>jordanTotient(2,4)</code>→12　<code>dedekindPsi(6)</code>→12　<code>divisorProduct(12)</code>→1728<br><code>ramanujanSum(4,2)</code>→-2　<code>leftFactorial(5)</code>→34　<code>dedekindSum(1,3)</code>→1/18<br><b>Bostan–Mori</b>：<code>bostanMori([0,1],[1,-1,-1],10)</code> → 55　<code>berlekampMassey([0,1,1,2,3,5,8,13])</code> → [1,1]<br><b>元胞自动机</b>：<code>elementaryCA(30, 9, 3)</code>　<code>ruleBits(30)</code> → 00011110<br><b>PSLQ</b>：<code>pslq([Math.log(6), Math.log(2), Math.log(3)])</code> → [-1,1,1]　<code>pslq([1, π, π²])</code> → []<br><b>Euler–Maclaurin</b>：<code>eulerMaclaurin("x^2", 1, 100, 2)</code> → 338350　<b>Chudnovsky</b>：<code>chudnovsky(30)</code> → π 前 30 位<br><b>Doomsday</b>：<code>doomsday(2024,1,1)</code> → Monday　<b>数字和</b>：<code>digitSum(1234)</code>→10　<code>digitalRoot(999)</code>→9　<code>castingNines(1234)</code>→1　<code>castingSevens(100)</code>→2<br><b>算术导数</b>：<code>arithDeriv(12)</code> → 16<br><b>数位</b>：<code>integerDigits(1234)</code>→[1,2,3,4]　<code>fromDigits([1,2,3])</code>→123　<code>integerReverse(1234)</code>→4321　<code>integerExponent(12,2)</code>→2　<code>numberDigit(1234,2)</code>→2　<code>integerString(255,16)</code>→ff<br><b>数论谓词</b>：<code>isComposite(12)</code>　<code>isSquareFree(30)</code>　<code>isPrimePower(27)</code>　<code>extendedGCD(12,18)</code>→[6,-1,1]　<code>primitiveRootList(7)</code>→[3,5]　<code>powerModList(2,3,5)</code>→[3]　<code>partitionsQ(10)</code>→10　<code>frobeniusNumber(6,9,20)</code>→43　<code>squaresR(4,4)</code>→24　<code>perfectNumber(5)</code>→33550336<br><b>解析数论</b>：<code>dirichletEta(2)</code>→0.822467　<code>dirichletLambda(2)</code>→1.2337　<code>dirichletBeta(2)</code>→0.915966　<code>dirichletL(2,[1,0,-1,0])</code>→0.915966　<code>primeZetaP(2)</code>→0.452247<br><code>logIntegral(10)</code>→6.1656　<code>lerchPhi(0.5,2,1)</code>→1.16448　<code>ramanujanTau(2)</code>→-24　<code>riemannSiegelZ(14.134725)</code>→0　<code>zetaZero(1)</code>→14.134725　<code>zetaZero(10)</code>→49.773832<br><code>dirichletConvolve</code>　<code>dirichletTransform</code>　<code>discreteConvolve</code><br><b>Ramanujan τ 的 L 函数</b>：<code>ramanujanTauTheta(1)</code>→-0.12635　<code>ramanujanTauL(14)</code>→0.99858　<code>ramanujanTauZ(1)</code>→0.81943<br><b>Dirichlet 特征</b>：<code>dirichletCharacter(7,2,3)</code>→0.5+0.866i　<code>dirichletCharacter(7,4,3)</code>→-1　<code>dirichletCharacter(7,2)</code>→全表<br><b>DTFT</b>：<code>fourierSequenceTransform([0,1],pi/2)</code>→0.39894i<br><b>数字表示</b>：<code>fromContinuedFraction([3,7,15,1])</code>→355/113　<code>realDigits(12345)</code>→[[1,2,3,4,5],5]　<code>mantissaExponent(12345.678)</code>→[0.12345678,5]　<code>numberExpand(123)</code>→[100,20,3]　<code>baseForm(255,16)</code>→16^^ff　<code>numberForm(pi,5)</code>→3.1416　<code>percentForm(0.25)</code>→25%<br><code>integerName(35)</code>→thirty-five　<code>romanNumeral(1994)</code>→MCMXCIV　<code>fromRomanNumeral("mcmxciv")</code>→1994　<code>numberDecompose(123,[100,10,1])</code>→[1,2,3]　<code>numberCompose([1,2,3],[100,10,1])</code>→123　<code>mixedRadix(100,[2,3,4])</code>→[4,0,1,0]<br><b>素数/同余/加法补件</b>：<code>mersennePrimeExponent(10)</code>→89　<code>partitionsP(10)</code>→42　<code>primitivePolynomialQ([1,0,1,1],2)</code>→true　<code>powersRepresentations(100,2,2)</code>→[[0,10],[6,8]]　<code>frobeniusSolve([2,3,4],6)</code>→[[0,2,0],[1,0,1],[3,0,0]]　<code>randomPrime(10)</code><br><b>代数数论·一</b>：<code>dedekindEta(i)</code>→0.768225　<code>ellipticTheta(3,0,0.5)</code>→2.128937　<code>rootOfUnityQ((1+i)/sqrt(2))</code>→true　<code>rootApproximant(sqrt(2))</code>→[1,0,-2]　<code>isolatingInterval([1,0,-2])</code>　<code>numberFieldSignature([1,0,0,-2])</code>→[1,1]　<code>numberFieldDiscriminant([1,0,0,-2])</code>→-108　<code>root([1,0,-2],1)</code>→-1.414214<br><b>代数数论·二（A组）</b>：<code>algebraicNumberTrace([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberNorm([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberPolynomial([1,0,0,-2],[1,1,0])</code>→x + 1　<code>algebraicIntegerQ([1,1,-2,8],[0,0.5,0.5])</code>→true　<code>algebraicUnitQ([1,0,0,-2],[1,-1,0])</code>→true　<code>rootReduce(sqrt(2)+sqrt(3))</code>→[1,0,-10,0,1]<br><b>代数数论·三（整基 Round 2）</b>：<code>numberFieldIntegralBasis([1,1,-2,8])</code>→[[1,0,0],[0,0.5,0.5],[0,0,1]]　<code>numberFieldIntegralBasis([1,0,-5])</code>→[[0.5,0.5],[0,1]]　<code>numberFieldDiscriminant([1,1,-2,8])</code>→-503　<code>algebraicNumberDenominator([1,0,0,-2],[0.5,0.5,0])</code>→2<br><b>ToRadicals</b>：<code>toRadicals([1,0,-2])</code>→["(0 - sqrt(8))/2","(0 + sqrt(8))/2"]　<code>toRadicals([1,0,0,-2])</code>→[(2)^(1/3)+0+0, …]　<code>toRadicals([1,0,-3,1])</code>→三角式　（1–3 次）<br><b>代数数论·五</b>：<code>numberFieldRootsOfUnity([1,0,1])</code>→[−i,1,i,−1]　<code>numberFieldRootsOfUnity([1,0,0,0,1])</code>→8 个 ζ8^k　<code>numberFieldRootsOfUnity([1,0,0,-2])</code>→[1,−1]<br><b>pO_K 分解</b>：<code>primeIdealFactor([1,0,5],2)</code>→[[2,1,[1,1]]]　<code>primeIdealFactor([1,0,0,-2],2)</code>→[[3,1,[0,1]]]　<code>primeIdealFactor([1,1,-2,8],5)</code>→[[1,1,[1,1]],[1,2,[3,0,1]]]<br><b>类数</b>：<code>numberFieldClassNumber([1,0,5])</code>→2　<code>numberFieldClassNumber([1,0,0,-2])</code>→1　<code>numberFieldClassNumber([1,0,23])</code>→3　<code>numberFieldClassNumber([1,0,-10])</code>→2<br><b>调子/基本单位</b>：<code>numberFieldRegulator([1,0,-2])</code>→0.881374　<code>numberFieldRegulator([1,0,0,-2])</code>→1.347377　<code>numberFieldRegulator([1,0,0,0,1])</code>→1.762747　<code>numberFieldFundamentalUnits([1,0,-2])</code>→[[-1,-1]]<br><b>范数代表</b>：<code>numberFieldNormRepresentatives([1,0,5],2)</code>→[]　<code>numberFieldNormRepresentatives([1,0,5],5)</code>→[[0,-1]]　<code>numberFieldNormRepresentatives([1,0,-2],2)</code>→[[-2,-1]]<br><b>对象型</b>：<code>algebraicNumber([1,0,0,-2],[0,1,0])</code>→1.259921　<code>toNumberField([1,0,0,-2],[0,1,0])</code>→[1,0,0,-2]　<code>gaussianIntegers(5)</code>→[[1,2,1],[1,-2,1]]　<code>extension("Sqrt[2]")</code>→sqrt(2)<br><b>Galois 上同调（有限群）</b>：<code>groupCohomology(groupSymmetric(3),2,3)</code>→[1,1,1,1]　<code>groupCohomology(dihedralGroup(4),2,2)</code>→[1,2,3]　<code>groupCohomology(groupSymmetric(3),3,3)</code>→[1,0,0,1]　<code>groupCohomology(G,p,n,act)</code>：act=|G| 个 r×r 矩阵（一般 G-模，缺省平凡 1 维）　<code>groupCohomologyZ(groupSymmetric(3),4)</code>→[Z,0,Z/2,0,Z/6]（整系数）<br><b>Kummer 群</b>：<code>kummerGroup([1,0,1],[2],2)</code>→[2,2]　<code>kummerGroup([1,0,0,-2],[3],3)</code>→[3,3]　<code>kummerGroup([1,0,5],[],2)</code>→[2,2]　<code>kummerGroup([1,0,5],[5],2)</code>→[2,2,2]（h>1 且 S≠∅，Cl/⟨S⟩）<br><b>新候选1</b>：<code>eulerPhiInverse(4)</code>→[5,8,10,12]　<code>radicalInverse(5,3)</code>→7/9　<code>simplexVolume([[0,0,0],[1,0,0],[0,1,0],[0,0,1]])</code>→1/6　<code>permutationToTableaux([2,0,1])</code>→{{{0,1},{2}},{{1,3},{2}}}　<code>parkingFunctionCount(3)</code>→16　<code>findExactCover([[1,2],[3],[2,3]])</code>→[0,1]<br><b>新候选2·群论</b>：<code>lowerCentralSeries(groupSymmetric(3))</code>→[6,3]　<code>compositionSeries(groupSymmetric(4))</code>→[24,12,4,2,1]　<code>normalClosure(groupSymmetric(4),{trans})</code>→24　<code>abelianGroupInvariants([[4,0],[0,6]])</code>→[2,12]<br><b>新候选3</b>：<code>calkinWilf(10)</code>→3/5　<code>sternDiatomic(5)</code>→3　<code>sternBrocotFraction("LRL")</code>→3/5　<code>fareyRange(0,1,4)</code>→[0/1,1/4,1/3,1/2,2/3,3/4,1/1]　<code>orderConvexClosure([[1,2],[2,3]],[1,3])</code>→[1,2,3]　<code>reversibleCellularAutomaton(204,5)</code>→true<br><b>新候选4</b>：<code>simplicialHomologyGroup([[0,1],[1,2],[2,0]])</code>→[[0,1,[]],[1,1,[]]]　<code>simplicialHomologyGroup(RP²: 10 三角)</code>→H1=Z/2　<code>molienSeries(groupSymmetric(3),8)</code>→[1,1,2,3,4,5,7,8,10]<br><b>新候选5·MZV</b>：<code>multipleZeta([2,1])</code>→1.20148 (ζ(3))　<code>multipleZetaStar([2,1])</code>→2.40354　<code>stuffleProductExpand([2],[1])</code>→[2,1]+[1,2]+[3]　<code>shuffleProductExpand([1,2],[3])</code>→3 项　<code>multipleHarmonicStarNumber(4,[1])</code>→2.08333<br><b>新候选6</b>：<code>misiurewiczPoints(3,2)</code>→[-2]　<code>misiurewiczPoints(4,2)</code>→{-2,±i}　<code>misiurewiczPoints(4,3)</code>→−1.543689…及一对共轭<br><b>新候选7</b>：<code>dyckWords(3)</code>→5 个（Catalan）　<code>dyckWordQ("(())")</code>→true　<code>groupHomomorphism(S3,S3,id)</code>→bijective　符号映射 S3→Z2 → kernel 3, image 2<br><b>新候选8</b>：<code>barnesMultipleZeta(3,1,[1,1])</code>→1.644934 (=ζ(2))　<code>barnesMultipleZeta(4,1,[1,1])</code>→1.202057 (=ζ(3))　<code>barnesMultipleZeta(4,1,[1,1,1])</code>→1.423286<br><b>新候选9</b>：<code>tuckerDecomposition([[1,2],[3,4]])</code>→core=diag(±5.465,±0.366)　<code>tuckerDecomposition(2×2×2)</code>→重构误差<1e−10<br><b>新候选10·KB</b>：<code>knuthBendixCompletion(eqs, {maxSteps, maxRules, maxWeight, reverseLex})</code>（全可省略，默认为 ∞）　<code>findEquationalProof(axioms, goal, opts)</code>　<code>termVar/termConst/termFun</code>　同权等式走 ordered rewriting（实例按项序定向）　例：对合 f(f(x))=x → 证 f⁴(x)=x；a=c,c=b → 证 a=b；群公理 100 步 → 证 x·x⁻¹=e、x·e=x；半格 75 步收敛<br><b>新候选10</b>：<code>tensorTrainDecomposition([[1,2],[3,4]])</code>→cores [1,2,2] & [2,2,1]　<code>tensorTrainDecomposition(2×2×2)</code>→3 cores, 重构<1e−10<br><b>新候选11·CP</b>：<code>cpDecomposition([[1,2],[3,4]],1)</code>→relerr 0.066816 (=σ₂/‖T‖)　<code>cpDecomposition(2×2×2,3)</code>→relerr~1e−11（精确）<br><b>新候选12</b>：<code>multipleHarmonicNumber(3,[1,1])</code>→1　<code>eulerSum(2)</code>→2.404098 (2ζ(3))　<code>eulerSum(3)</code>→1.352904 (5/4ζ(4))<br><b>新候选13·Takagi</b>：<code>takagiDecomposition([[1,i],[i,1]])</code>→σ=[√2,√2]，U=[[0.92388,0.38268i],[0.38268i,0.92388]]（U Σ Uᵀ = A）<br><b>新候选14·Faure</b>：<code>faurePoint(3,3,2)</code>→[1/9,4/9]　<code>faurePoint(1,3,2)</code>→[1/3,1/3]　<code>faurePoint(n,3,1)</code>=radicalInverse(n,3)　b=5,s=3 是 (0,3)-net<br><b>新候选15·Weyr</b>：<code>weyrDecomposition([[2,1],[0,2]])</code>→W=[[2,1],[0,2]]（特征[1,1]）；<code>weyrDecomposition([[0,1,0],[0,0,0],[0,0,0]])</code>→[[0,0,1],[0,0,0],[0,0,0]]（特征[2,1]）<br><b>新候选16</b>：<code>barnesMultipleGamma(1,[1])</code>→0.39894 (=1/√(2π))　<code>barnesMultipleGamma(1,[1,1])</code>→0.84754 (=e^{1/12}/A)　<code>barnesMultipleGamma(2,[1,1])</code>→2.12446',
         "统计": "<code>sum(1,2,3)</code>　<code>avg(2,4,6)</code>　<code>median(3,1,2)</code><br><code>stdev(...)</code> 总体标准差　<code>stdevs(...)</code> 样本标准差　<code>varp</code>/<code>vars</code>",
         "集合": "<code>setUnion([1,2],[2,3])</code>　<code>setInter</code>　<code>setDiff</code><br><code>setSubset</code>　<code>setSize</code>　<code>setIn</code>　<code>setPow</code>　<code>setEq</code><br><b>容斥</b>：<code>inclusionExclusion([1,2,3],[2,3,4],[3,4,5])</code> → 5<br>支持嵌套：<code>setUnion([[1],[2]],[[2],[3]])</code>",
         "量纲": "自由阿贝尔群：<code>qmul(u(m),u(s))</code> → <code>m·s</code>　<code>qdiv(u(m),u(s))</code> → <code>m/s</code><br><code>qstr(...)</code> 显示　<code>v(x)</code> 变量　<code>u(m)</code> 单位<br>物理单位：<code>pu(1,\\'km\\')</code>　<code>puAdd</code>　<code>puConvert(pu(1,\\'km\\'),\\'m\\')</code>",
@@ -56294,6 +56462,206 @@ const CALC_FN = (() => {
             }
             return m.filter(r => r.some(x => x !== 0n)).map(r => r.map(Number));
         },
+        _nfPrimeIdealsAbove: (f, p) => {
+            const cc = f.map(Number);
+            const n = cc.length - 1;
+            const pN = Number(p);
+            const ents = M.primeIdealFactor(cc, p);
+            if (ents.length && ents[0].length === 3) {
+                const out = [];
+                for (const ent of ents) out.push({
+                    basis: M.primeIdealBasis(cc, p, ent),
+                    norm: Math.pow(p, ent[1])
+                });
+                return out;
+            }
+            const B = M.numberFieldIntegralBasis(cc);
+            const fAsc = [];
+            for (let i = 0; i <= n; i++) fAsc.push(cc[n - i]);
+            const mulT = (a, b) => {
+                const r = new Array(2 * n - 1).fill(0);
+                for (let i = 0; i < n; i++) if (a[i]) for (let j = 0; j < n; j++) if (b[j]) r[i + j] += a[i] * b[j];
+                for (let k = 2 * n - 2; k >= n; k--) {
+                    const c1 = r[k];
+                    if (c1) for (let j = 0; j < n; j++) r[k - n + j] -= c1 * fAsc[j];
+                }
+                return r.slice(0, n);
+            };
+            const M0 = B.map((r, i) => [ ...r.map(Number), ...Array.from({
+                length: n
+            }, (_, j) => i === j ? 1 : 0) ]);
+            for (let c = 0; c < n; c++) {
+                let pv = c;
+                for (let r = c; r < n; r++) if (Math.abs(M0[r][c]) > Math.abs(M0[pv][c])) pv = r;
+                [M0[c], M0[pv]] = [ M0[pv], M0[c] ];
+                const pvv = M0[c][c];
+                for (let j = 0; j < 2 * n; j++) M0[c][j] /= pvv;
+                for (let r = 0; r < n; r++) if (r !== c) {
+                    const f1 = M0[r][c];
+                    if (f1) for (let j = 0; j < 2 * n; j++) M0[r][j] -= f1 * M0[c][j];
+                }
+            }
+            const Binv = M0.map(r => r.slice(n));
+            const toB = v => {
+                const o = new Array(n).fill(0);
+                for (let k = 0; k < n; k++) {
+                    let s0 = 0;
+                    for (let i = 0; i < n; i++) s0 += (v[i] || 0) * Binv[i][k];
+                    o[k] = s0;
+                }
+                return o;
+            };
+            const C = Array.from({
+                length: n
+            }, () => Array.from({
+                length: n
+            }, () => new Array(n).fill(0)));
+            for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+                const bc = toB(mulT(B[i], B[j]));
+                for (let k = 0; k < n; k++) C[i][j][k] = Math.round(bc[k]);
+            }
+            const pmul = (a, b) => {
+                const r = new Array(n).fill(0);
+                for (let i = 0; i < n; i++) if (a[i]) for (let j = 0; j < n; j++) if (b[j]) for (let k = 0; k < n; k++) r[k] = (r[k] + a[i] * b[j] * C[i][j][k]) % pN;
+                for (let k = 0; k < n; k++) if (r[k] < 0) r[k] += pN;
+                return r;
+            };
+            const tot = Math.pow(pN, n);
+            if (tot > 4e3) throw new Error("_nfPrimeIdealsAbove: p|index 且 p^n 太大");
+            const elems = [];
+            for (let code = 0; code < tot; code++) {
+                let x = code;
+                const v = [];
+                for (let i = 0; i < n; i++) {
+                    v.push(x % pN);
+                    x = Math.floor(x / pN);
+                }
+                elems.push(v);
+            }
+            const isZero = v => v.every(z => z === 0);
+            const same = (u, v) => u.every((z, i) => z === v[i]);
+            const idem = elems.filter(v => !isZero(v) && same(pmul(v, v), v));
+            const pris = idem.filter(e => idem.every(f2 => {
+                const pr = pmul(e, f2);
+                return isZero(pr) || same(pr, e);
+            }));
+            const hnf = rows => {
+                const m = rows.map(r => r.map(x => BigInt(Math.round(x))));
+                let top = 0;
+                for (let c = 0; c < n && top < m.length; c++) {
+                    let pv = -1;
+                    for (let i = top; i < m.length; i++) if (m[i][c] !== 0n) {
+                        pv = i;
+                        break;
+                    }
+                    if (pv < 0) continue;
+                    [m[top], m[pv]] = [ m[pv], m[top] ];
+                    if (m[top][c] < 0n) for (let k = 0; k < n; k++) m[top][k] = -m[top][k];
+                    for (let i = top + 1; i < m.length; i++) {
+                        let gd = 0;
+                        while (m[i][c] !== 0n && gd++ < 1e4) {
+                            const qq = m[i][c] / m[top][c];
+                            for (let k = 0; k < n; k++) m[i][k] -= qq * m[top][k];
+                            if (m[i][c] === 0n) break;
+                            [m[top], m[i]] = [ m[i], m[top] ];
+                            if (m[top][c] < 0n) for (let k = 0; k < n; k++) m[top][k] = -m[top][k];
+                        }
+                    }
+                    top++;
+                }
+                return m.filter(r => r.some(x => x !== 0n)).map(r => r.map(Number));
+            };
+            const detAbs = A => {
+                const a = A.map(r => r.slice());
+                let d = 1;
+                for (let i = 0; i < n; i++) {
+                    let pv = i;
+                    while (pv < n && Math.abs(a[pv][i]) < 1e-12) pv++;
+                    if (pv === n) return 0;
+                    if (pv !== i) {
+                        [a[pv], a[i]] = [ a[i], a[pv] ];
+                        d = -d;
+                    }
+                    d *= a[i][i];
+                    for (let r = i + 1; r < n; r++) {
+                        const f1 = a[r][i] / a[i][i];
+                        for (let c = i; c < n; c++) a[r][c] -= f1 * a[i][c];
+                    }
+                }
+                return Math.abs(d);
+            };
+            const invP = a => {
+                let e = pN - 2, r0 = 1, b = (a % pN + pN) % pN;
+                while (e > 0) {
+                    if (e & 1) r0 = r0 * b % pN;
+                    b = b * b % pN;
+                    e >>= 1;
+                }
+                return r0;
+            };
+            const out = [];
+            for (const e of pris) {
+                const Bi = new Map;
+                for (const a of elems) {
+                    const y = pmul(e, a);
+                    Bi.set(y.join(","), y);
+                }
+                const un = new Set;
+                for (const kk of Bi.keys()) {
+                    const y = Bi.get(kk);
+                    let unit = false;
+                    for (const z of Bi.values()) {
+                        if (same(pmul(y, z), e)) {
+                            unit = true;
+                            break;
+                        }
+                    }
+                    if (!unit) un.add(kk);
+                }
+                const Pi = [];
+                for (const x of elems) {
+                    const y = pmul(e, x);
+                    if (un.has(y.join(","))) Pi.push(x);
+                }
+                const basF = [];
+                for (const v0 of Pi) {
+                    const v = v0.slice();
+                    for (const bb of basF) {
+                        if (v[bb.piv] % pN) {
+                            const cf = v[bb.piv];
+                            for (let i = 0; i < n; i++) v[i] = ((v[i] - cf * bb.vec[i]) % pN + pN) % pN;
+                        }
+                    }
+                    let piv = -1;
+                    for (let i = 0; i < n; i++) if (v[i] % pN) {
+                        piv = i;
+                        break;
+                    }
+                    if (piv >= 0) {
+                        const iv = invP(v[piv]);
+                        for (let i = 0; i < n; i++) v[i] = v[i] * iv % pN;
+                        basF.push({
+                            piv: piv,
+                            vec: v
+                        });
+                    }
+                }
+                const rows = [];
+                for (let i = 0; i < n; i++) {
+                    const r = new Array(n).fill(0);
+                    r[i] = pN;
+                    rows.push(r);
+                }
+                for (const bb of basF) rows.push(bb.vec.slice());
+                const bas = hnf(rows);
+                out.push({
+                    basis: bas,
+                    norm: detAbs(bas)
+                });
+            }
+            out.sort((a, b) => a.norm - b.norm);
+            return out;
+        },
         numberFieldClassNumber: f => {
             const cc0 = f.map(Number);
             const cc = cc0.slice();
@@ -56430,51 +56798,17 @@ const CALC_FN = (() => {
                         if (nm > bound + 1e-9) continue;
                         prim.push({
                             norm: nm,
-                            basis: M.primeIdealBasis(cc, p, ent)
+                            basis: M.primeIdealBasis(cc, p, ent),
+                            p: p
                         });
                     }
                 } else {
-                    if (Math.pow(p, n) > 2e3) throw new Error("numberFieldClassNumber: p|index 且 p^n 太大");
-                    const invm = (a, p2) => {
-                        let e = p2 - 2, r = 1, b = (a % p2 + p2) % p2;
-                        while (e > 0) {
-                            if (e & 1) r = r * b % p2;
-                            b = b * b % p2;
-                            e >>= 1;
-                        }
-                        return r;
-                    };
-                    const tot = Math.pow(p, n);
-                    for (let code = 1; code < tot; code++) {
-                        let x = code;
-                        const y = [];
-                        for (let i = 0; i < n; i++) {
-                            y.push(x % p);
-                            x = Math.floor(x / p);
-                        }
-                        const i0 = y.findIndex(v => v !== 0);
-                        const iv = invm(y[i0], p);
-                        const rows = [];
-                        for (let i = 0; i < n; i++) if (i !== i0) {
-                            const v = new Array(n).fill(0);
-                            v[i] = 1;
-                            v[i0] = p - y[i] * iv % p;
-                            rows.push(v);
-                        }
-                        const v0 = new Array(n).fill(0);
-                        v0[i0] = p;
-                        rows.push(v0);
-                        const bas = hnf(rows);
-                        let isId = true;
-                        for (let i = 0; i < n && isId; i++) for (let k = 0; k < n && isId; k++) {
-                            const ek = new Array(n).fill(0);
-                            ek[k] = 1;
-                            const w = vmul(ek, bas[i]);
-                            if (Math.abs(detAbs(hnf(bas.concat([ w ]))) - detAbs(bas)) > 1e-9) isId = false;
-                        }
-                        if (isId) prim.push({
-                            norm: p,
-                            basis: bas
+                    const pis = M._nfPrimeIdealsAbove(cc, p);
+                    for (const pi of pis) {
+                        if (pi.norm <= bound + 1e-9) prim.push({
+                            norm: pi.norm,
+                            basis: pi.basis,
+                            p: p
                         });
                     }
                 }
@@ -56588,7 +56922,129 @@ const CALC_FN = (() => {
                 }
                 if (!placed) reps.push(I);
             }
+            const krep = reps.length;
+            let invs = [];
+            let relsStore = [];
+            if (krep > 0) {
+                const lab = Array.from({
+                    length: krep
+                }, () => new Array(krep).fill(0));
+                for (let i = 0; i < krep; i++) for (let j = 0; j < krep; j++) {
+                    const P = mulI(reps[i], reps[j]);
+                    if (isPrin(P)) {
+                        lab[i][j] = 0;
+                        continue;
+                    }
+                    let t = -1;
+                    for (let t2 = 0; t2 < krep; t2++) {
+                        const T = invMap.get(reps[t2]);
+                        if (T && isPrin(mulI(P, T))) {
+                            t = t2;
+                            break;
+                        }
+                    }
+                    if (t < 0) throw new Error("numberFieldClassNumber: 类群乘法表缺失");
+                    lab[i][j] = t + 1;
+                }
+                const rels = [];
+                for (let i = 0; i < krep; i++) for (let j = 0; j < krep; j++) {
+                    const row = new Array(krep).fill(0);
+                    row[i] += 1;
+                    row[j] += 1;
+                    if (lab[i][j] > 0) row[lab[i][j] - 1] -= 1;
+                    rels.push(row);
+                }
+                relsStore = rels;
+                const dgl = SNF.compute(rels);
+                for (const x of dgl) {
+                    const v = Number(x);
+                    if (v > 1) invs.push(v);
+                }
+                invs.sort((a, b) => a - b);
+            }
+            const primCls = prim.map(I => {
+                if (isPrin(I)) return 0;
+                for (let t = 0; t < krep; t++) {
+                    const T = invMap.get(reps[t]);
+                    if (T && isPrin(mulI(I, T))) return t + 1;
+                }
+                return -1;
+            });
+            try {
+                M._cgStore = M._cgStore || new Map;
+                M._cgStore.set(cc.join(","), {
+                    invs: invs.slice(),
+                    rels: relsStore,
+                    k: krep,
+                    prim: prim.map((I, i) => ({
+                        p: I.p,
+                        cls: primCls[i]
+                    })),
+                    isPrin: isPrin,
+                    mulI: mulI,
+                    reps: reps,
+                    invMap: invMap
+                });
+            } catch (e) {}
             return reps.length + 1;
+        },
+        numberFieldClassGroup: f => {
+            const cc = f.map(Number);
+            while (cc.length > 1 && cc[0] === 0) cc.shift();
+            const key = cc.join(",");
+            if (!M._cgStore || !M._cgStore.has(key)) M.numberFieldClassNumber(cc);
+            const r = M._cgStore && M._cgStore.get(key) || null;
+            if (!r) throw new Error("numberFieldClassGroup: 没算出来");
+            return (r.invs || r).slice();
+        },
+        numberFieldClassGroupModS: (f, S) => {
+            const cc = f.map(Number);
+            while (cc.length > 1 && cc[0] === 0) cc.shift();
+            const Sl = S === undefined || S === null ? [] : Array.isArray(S) ? S.map(Number) : [ Number(S) ];
+            const key = cc.join(",");
+            if (!M._cgStore || !M._cgStore.has(key)) M.numberFieldClassNumber(cc);
+            const d = M._cgStore.get(key);
+            const k = d.k || 0;
+            if (!k) return [];
+            const rows = (d.rels || []).map(r => r.slice());
+            const seenP = new Set, has = new Set;
+            for (const pr of d.prim || []) if (Sl.includes(pr.p)) {
+                seenP.add(pr.p);
+                if (pr.cls > 0) has.add(pr.cls - 1);
+            }
+            for (const p of Sl) if (!seenP.has(p)) {
+                if (!d.isPrin) throw new Error("numberFieldClassGroupModS: 没有类群闭包，算不了 p=" + p);
+                const pis = M._nfPrimeIdealsAbove(cc, p);
+                for (const pi of pis) {
+                    const I = {
+                        norm: pi.norm,
+                        basis: pi.basis
+                    };
+                    if (d.isPrin(I)) continue;
+                    let cl = -1;
+                    for (let t = 0; t < k; t++) {
+                        const T = d.invMap.get(d.reps[t]);
+                        if (T && d.isPrin(d.mulI(I, T))) {
+                            cl = t + 1;
+                            break;
+                        }
+                    }
+                    if (cl < 0) throw new Error("numberFieldClassGroupModS: 定不了 p=" + p + " 的类");
+                    has.add(cl - 1);
+                }
+            }
+            for (const ix of has) {
+                const e = new Array(k).fill(0);
+                e[ix] = 1;
+                rows.push(e);
+            }
+            const out = [];
+            for (const x of SNF.compute(rows)) {
+                const v = Number(x);
+                if (v > 1) out.push(v);
+            }
+            out.sort((a, b) => a - b);
+            return out;
         },
         _nfUnits: f => {
             const cc0 = f.map(Number);
@@ -58505,6 +58961,220 @@ const CALC_FN = (() => {
                 length: n
             }, (_, k) => Cx(Math.round(cols[k][i][0] * 1e12) / 1e12, Math.round(cols[k][i][1] * 1e12) / 1e12)));
             return [ U, sigma.map(x => Math.round(x * 1e12) / 1e12) ];
+        },
+        faurePoint: (n, b, s) => {
+            n = Math.floor(Number(n));
+            b = Math.floor(Number(b));
+            s = Math.floor(Number(s));
+            if (b < 2) throw new Error("faurePoint: base b ≥ 2");
+            if (s < 1) throw new Error("faurePoint: s ≥ 1");
+            if (s > b) throw new Error("faurePoint: 需要 s ≤ b（(0,b)-sequence）");
+            const binom = (d, k) => {
+                let r = 1;
+                for (let i = 0; i < k; i++) r = r * (d - i) / (i + 1);
+                return Math.round(r);
+            };
+            let a = [];
+            let x = n;
+            while (x > 0) {
+                a.push(x % b);
+                x = Math.floor(x / b);
+            }
+            if (!a.length) a = [ 0 ];
+            const L = a.length;
+            const out = [];
+            for (let j = 0; j < s; j++) {
+                let val = 0, pw = 1 / b;
+                for (let k = 0; k < L; k++) {
+                    let sm = 0;
+                    for (let d = k; d < L; d++) sm += binom(d, k) * Math.pow(j, d - k) * a[d];
+                    val += sm % b * pw;
+                    pw /= b;
+                }
+                out.push(val);
+            }
+            return out;
+        },
+        weyrDecomposition: A => {
+            const n = A.length;
+            const cp = M.charPoly(A);
+            const raw = M.roots(cp);
+            const eigs = raw.map(z => z && z.__c ? [ Number(z.re), Number(z.im) ] : Array.isArray(z) ? [ Number(z[0]), Number(z[1]) ] : [ Number(z), 0 ]);
+            const clusters = [];
+            for (const e of eigs) {
+                let hit = null;
+                for (const c of clusters) if (Math.hypot(e[0] - c.lam[0], e[1] - c.lam[1]) < 1e-4 * Math.max(1, Math.hypot(e[0], e[1]))) {
+                    hit = c;
+                    break;
+                }
+                if (hit) hit.mult++; else clusters.push({
+                    lam: e,
+                    mult: 1
+                });
+            }
+            const cm = (p, q) => [ p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0] ];
+            const cs = (p, q) => [ p[0] - q[0], p[1] - q[1] ];
+            const mmul = (X, Y) => {
+                const m = X.length;
+                const R = Array.from({
+                    length: m
+                }, () => Array.from({
+                    length: m
+                }, () => [ 0, 0 ]));
+                for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
+                    let re = 0, im = 0;
+                    for (let k = 0; k < m; k++) {
+                        const a = X[i][k], b = Y[k][j];
+                        re += a[0] * b[0] - a[1] * b[1];
+                        im += a[0] * b[1] + a[1] * b[0];
+                    }
+                    R[i][j] = [ re, im ];
+                }
+                return R;
+            };
+            const rankC = M0 => {
+                const m = M0.length;
+                const T = M0.map(r => r.map(v => [ v[0], v[1] ]));
+                let mx = 0;
+                for (const r of T) for (const v of r) mx = Math.max(mx, Math.hypot(v[0], v[1]));
+                const tol = 1e-6 * Math.max(1, mx);
+                let rank = 0;
+                for (let c = 0; c < m; c++) {
+                    let piv = -1, bv = 0;
+                    for (let r = rank; r < m; r++) {
+                        const v = Math.hypot(T[r][c][0], T[r][c][1]);
+                        if (v > bv) {
+                            bv = v;
+                            piv = r;
+                        }
+                    }
+                    if (bv < tol) continue;
+                    const tmp = T[rank];
+                    T[rank] = T[piv];
+                    T[piv] = tmp;
+                    const pr = T[rank][c], pn2 = bv * bv;
+                    const pinv = [ pr[0] / pn2, -pr[1] / pn2 ];
+                    for (let r2 = rank + 1; r2 < m; r2++) {
+                        const f = cm(T[r2][c], pinv);
+                        if (Math.hypot(f[0], f[1]) < 1e-14) continue;
+                        for (let cc = c; cc < m; cc++) T[r2][cc] = cs(T[r2][cc], cm(f, T[rank][cc]));
+                    }
+                    rank++;
+                }
+                return rank;
+            };
+            const W = Array.from({
+                length: n
+            }, () => Array.from({
+                length: n
+            }, () => [ 0, 0 ]));
+            const blocks = [];
+            let off = 0;
+            for (const c of clusters) {
+                const lam = c.lam;
+                const B = Array.from({
+                    length: n
+                }, (_, i) => Array.from({
+                    length: n
+                }, (_, j) => i === j ? [ A[i][j] - lam[0], -lam[1] ] : [ A[i][j], 0 ]));
+                const w = [];
+                let prev = 0, P = B;
+                for (let k = 1; k <= n; k++) {
+                    const nu = n - rankC(P);
+                    w.push(nu - prev);
+                    prev = nu;
+                    if (nu === n) break;
+                    P = mmul(P, B);
+                }
+                while (w.length && w[w.length - 1] === 0) w.pop();
+                const starts = [];
+                let acc = 0;
+                for (let i = 0; i < w.length; i++) {
+                    starts.push(acc);
+                    acc += w[i];
+                }
+                for (let i = 0; i < w.length; i++) for (let t = 0; t < w[i]; t++) W[off + starts[i] + t][off + starts[i] + t] = [ lam[0], lam[1] ];
+                for (let i = 0; i + 1 < w.length; i++) for (let t = 0; t < w[i + 1]; t++) W[off + starts[i] + t][off + starts[i + 1] + t] = [ 1, 0 ];
+                blocks.push([ lam[0], lam[1], w ]);
+                off += acc;
+            }
+            let anyIm = 0;
+            for (const r of W) for (const v of r) anyIm = Math.max(anyIm, Math.abs(v[1]));
+            const out = anyIm < 1e-9 ? W.map(r => r.map(v => Math.round(v[0] * 1e9) / 1e9)) : W.map(r => r.map(v => Cx(Math.round(v[0] * 1e9) / 1e9, Math.round(v[1] * 1e9) / 1e9)));
+            return [ out, blocks ];
+        },
+        barnesMultipleGamma: (x, alist) => {
+            x = Number(x);
+            const a = alist.map(Number), d = a.length;
+            if (d === 1) {
+                const q = x / a[0];
+                return Math.pow(a[0], q - .5) * M.gamma(q) / Math.sqrt(2 * Math.PI);
+            }
+            if (d === 2 && Math.abs(a[0] - 1) < 1e-12 && Math.abs(a[1] - 1) < 1e-12) {
+                const z = x - 1;
+                const gE = .5772156649015329;
+                let lg = z / 2 * Math.log(2 * Math.PI) - (z + (1 + gE) * z * z) / 2;
+                const K = 5e4;
+                for (let k = 1; k <= K; k++) lg += k * Math.log(1 + z / k) - z + z * z / (2 * k);
+                lg += z * z * z / (3 * K) - z * z * z * z / (8 * K * K);
+                const lnA = .248754477;
+                return Math.exp(1 / 12 - lnA + (x - 1) / 2 * Math.log(2 * Math.PI) - lg);
+            }
+            throw new Error("barnesMultipleGamma: 目前只支持 d=1（任意 a）与 d=2 的 a=(1,1)");
+        },
+        kummerGroup: (f, S, n) => {
+            const cf = f.map(Number);
+            const nn = Number(n);
+            if (!Number.isInteger(nn) || nn < 2) throw new Error("kummerGroup: 需要 n ≥ 2");
+            const Sl = S === undefined || S === null ? [] : Array.isArray(S) ? S.map(Number) : [ Number(S) ];
+            const sig = M.numberFieldSignature(cf);
+            const r1 = sig[0], r2 = sig[1];
+            let cnt = 0;
+            for (const p of Sl) cnt += M.primeIdealFactor(cf, p).length;
+            const r = r1 + r2 - 1 + cnt;
+            let w = 1;
+            try {
+                w = M.numberFieldRootsOfUnity(cf).length;
+            } catch (e) {}
+            let h = 1;
+            try {
+                h = M.numberFieldClassNumber(cf);
+            } catch (e) {
+                throw new Error("kummerGroup: 类数算不出：" + e.message);
+            }
+            const g = (a, b) => {
+                a = Math.abs(a);
+                b = Math.abs(b);
+                while (b) {
+                    const t = a % b;
+                    a = b;
+                    b = t;
+                }
+                return a;
+            };
+            const gg = g(w, nn);
+            const cyc = [];
+            if (gg > 1) cyc.push(gg);
+            for (let i = 0; i < r; i++) cyc.push(nn);
+            if (h !== 1) {
+                const cg = Sl.length > 0 ? M.numberFieldClassGroupModS(cf, Sl) : M.numberFieldClassGroup(cf);
+                for (const hj of cg) {
+                    const d2 = g(hj, nn);
+                    if (d2 > 1) cyc.push(d2);
+                }
+            }
+            if (!cyc.length) return [];
+            const mat = Array.from({
+                length: cyc.length
+            }, (_, i) => Array.from({
+                length: cyc.length
+            }, (_, j) => i === j ? cyc[i] : 0));
+            const invs = [];
+            for (const x of SNF.compute(mat)) {
+                const v = Number(x);
+                if (v > 1) invs.push(v);
+            }
+            return invs;
         },
         isPseudoprime: (n, a) => {
             n = BigInt(n);
@@ -84840,6 +85510,13 @@ $("ntRenderHTML").onchange = () => {
 $("ntRenderCodeOnly").onchange = () => {
     const o = noteRenderOpts();
     o.codeOnly = !!$("ntRenderCodeOnly").checked;
+    noteRenderSaveOpts(o);
+    noteRenderShow();
+};
+
+$("ntRenderMd").onchange = () => {
+    const o = noteRenderOpts();
+    o.md = !!$("ntRenderMd").checked;
     noteRenderSaveOpts(o);
     noteRenderShow();
 };
