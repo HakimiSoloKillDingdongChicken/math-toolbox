@@ -74,7 +74,7 @@ body.no-bubble .msg { padding: 0; border: none; background: transparent; border-
 #bdCmdRow { display: flex; gap: 6px; margin-top: 8px; }
 #bdCmdRow input { flex: 1; }
 #bdHint { font-size: 12px; color: #8a7f6d; padding: 6px 2px 2px; }
-#notePanel { position: fixed; left: 320px; top: 90px; width: 460px; background: #fffdf8; border: 1px solid #d9cfbf; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.18); z-index: 62; }
+#notePanel { position: fixed; left: 320px; top: 90px; width: 460px; max-width: calc(100vw - 20px); background: #fffdf8; border: 1px solid #d9cfbf; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.18); z-index: 62; }
 #ntHead { display: flex; align-items: center; gap: 6px; font-weight: 700; padding: 6px 8px; border-bottom: 1px solid #e6dccb; }
 #ntHead button { font-size: 12px; padding: 2px 8px; }
 #ntBody { display: flex; height: 340px; }
@@ -85,7 +85,7 @@ body.no-bubble .msg { padding: 0; border: none; background: transparent; border-
 #ntList .ntDel:hover { opacity: 1; }
 #ntList div:hover { background: #f5efe3; }
 #ntList div.on { background: #f0e2c8; }
-#ntEditor { flex: 1; display: flex; flex-direction: column; padding: 6px; gap: 6px; }
+#ntEditor { flex: 1; display: flex; flex-direction: column; padding: 6px; gap: 6px; min-width: 0; }
 #ntTitle { font-size: 13px; padding: 5px 7px; border: 1px solid #d9cfbf; border-radius: 6px; }
 #ntText { flex: 1; font-size: 12px; font-family: ui-monospace, monospace; padding: 7px; border: 1px solid #d9cfbf; border-radius: 6px; resize: none; }
 #ntContMenu { display: flex; gap: 6px; padding: 4px 6px; border-bottom: 1px dashed #d9cfbf; flex-wrap: wrap; }
@@ -99,9 +99,11 @@ body.no-bubble .msg { padding: 0; border: none; background: transparent; border-
 #ntRenderMenu { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 4px 6px; border-bottom: 1px dashed #d9cfbf; font-size: 12px; }
 #ntRenderMenu.hidden { display: none; }
 #ntRenderMenu label { display: inline-flex; align-items: center; gap: 3px; }
-#ntMdView { flex: 1; overflow: auto; border: 1px solid #d9cfbf; border-radius: 6px; padding: 6px 8px; background: #fff; font-size: 13px; line-height: 1.6; }
+#ntMdView { flex: 1; overflow: auto; border: 1px solid #d9cfbf; border-radius: 6px; padding: 6px 8px; background: #fff; font-size: 13px; line-height: 1.6; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 #ntMdView.hidden { display: none; }
-#ntMdView pre { position: relative; background: #f7f2e7; padding: 6px; border-radius: 5px; overflow: auto; }
+#ntMdView pre { position: relative; background: #f7f2e7; padding: 6px; border-radius: 5px; overflow: auto; max-width: 100%; }
+.ntPreWrap { position: relative; }
+#ntMdView img { max-width: 100%; }
 #ntMdView code { font-family: ui-monospace, monospace; font-size: 12px; }
 .ntMdBtn { position: absolute; top: 2px; right: 4px; font-size: 11px; padding: 0 6px; }
 .ntMdHtmlOut { margin: 4px 0; }
@@ -407,6 +409,7 @@ details.misc pre { white-space: pre-wrap; font-size: 12px; color: #6b6257; backg
     <label><input type="checkbox" id="ntRenderHTML" checked> 渲染 HTML</label>
     <label><input type="checkbox" id="ntRenderCodeOnly"> 仅在代码块渲染</label>
     <label><input type="checkbox" id="ntRenderMd"> MD 渲染</label>
+    <label><input type="checkbox" id="ntRenderHakimi" checked> 运行哈基米</label>
   </div>
   <div id="ntBody">
     <div id="ntList"></div>
@@ -2580,7 +2583,8 @@ function noteRenderOpts() {
         js: true,
         html: true,
         codeOnly: false,
-        md: false
+        md: false,
+        hakimi: true
     };
     try {
         return Object.assign({}, def, JSON.parse(localStorage.getItem(NOTE_RENDER_KEY) || "{}"));
@@ -2609,6 +2613,8 @@ function noteRenderSyncUI() {
     if (c4) c4.checked = !!o.codeOnly;
     const c5 = $("ntRenderMd");
     if (c5) c5.checked = !!o.md;
+    const c6 = $("ntRenderHakimi");
+    if (c6) c6.checked = !!o.hakimi;
 }
 
 function noteRenderSrc(o) {
@@ -2709,6 +2715,7 @@ function noteFencedBlocks(text) {
 function noteFmtVal(v) {
     try {
         if (typeof v === "string") return v;
+        if (typeof v === "bigint") return String(v) + "n";
         const j = JSON.stringify(v);
         return j === undefined ? String(v) : j;
     } catch (e) {
@@ -2717,26 +2724,30 @@ function noteFmtVal(v) {
 }
 
 function noteRunJs(code) {
-    const logs = [];
-    const orig = console.log;
+    const __logs = [];
+    const __orig = console.log;
     try {
         console.log = function() {
-            logs.push(Array.prototype.map.call(arguments, noteFmtVal).join(" "));
+            __logs.push(Array.prototype.map.call(arguments, noteFmtVal).join(" "));
         };
-        let r;
+        let __res;
         try {
-            r = new Function('"use strict";return (' + code + ")")();
+            __res = new Function('"use strict";return (' + code + ")")();
         } catch (e1) {
-            r = new Function(code)();
+            try {
+                __res = eval(code);
+            } catch (e2) {
+                __res = new Function(code)();
+            }
         }
-        let out = "";
-        if (r !== undefined) out += noteFmtVal(r);
-        if (logs.length) out += (out ? "\n" : "") + logs.join("\n");
-        return out || "(undefined)";
+        let __out = "";
+        if (__res !== undefined) __out += noteFmtVal(__res);
+        if (__logs.length) __out += (__out ? "\n" : "") + __logs.join("\n");
+        return __out || "(undefined)";
     } catch (e) {
         return "Error: " + (e && e.message || e);
     } finally {
-        console.log = orig;
+        console.log = __orig;
     }
 }
 
@@ -2756,7 +2767,22 @@ function noteSetRunResult(idx, out) {
     noteRenderRefresh();
 }
 
+function noteHakimiRun(code) {
+    try {
+        return String(calcEval(String(code || "").trim()));
+    } catch (e) {
+        return "Error: " + (e && e.message || e);
+    }
+}
+
 function noteMdBtn(pre, label, fn) {
+    let wrap = pre.parentNode;
+    if (!wrap || !wrap.classList || !wrap.classList.contains("ntPreWrap")) {
+        wrap = document.createElement("div");
+        wrap.className = "ntPreWrap";
+        pre.parentNode.insertBefore(wrap, pre);
+        wrap.appendChild(pre);
+    }
     const b = document.createElement("button");
     b.type = "button";
     b.className = "ntMdBtn";
@@ -2766,7 +2792,7 @@ function noteMdBtn(pre, label, fn) {
         e.stopPropagation();
         fn();
     };
-    pre.appendChild(b);
+    wrap.appendChild(b);
 }
 
 function noteMdViewRefresh() {
@@ -2798,6 +2824,10 @@ function noteMdViewRefresh() {
         if ((lang === "js" || lang === "javascript") && o.js) {
             noteMdBtn(pre, "运行", () => {
                 noteSetRunResult(idx, noteRunJs(codeEl.textContent));
+            });
+        } else if (lang === "hakimi" && o.hakimi) {
+            noteMdBtn(pre, "运行", () => {
+                noteSetRunResult(idx, noteHakimiRun(codeEl.textContent));
             });
         } else if ((lang === "html" || lang === "htm") && o.html) {
             noteMdBtn(pre, "渲染", () => {
@@ -2846,6 +2876,7 @@ function noteMdViewRefresh() {
 }
 
 const HELP_INTRO = {
+    "哈基米语言": "语句层（中英双语）：变量、条件、循环、函数定义、返回、输出、注释",
     "基础": "四则、幂、三角/指数/对数、组合、数论、统计、集合、量纲、大整数（自动 BigInt）",
     "三角 / 双曲": "三角变换/展开/因式分解/特殊角/线性组合，双曲与反双曲函数",
     "代数": "精确分数、符号运算、方程、假设系统、形式展开、步骤展开、多项式因式分解（含代数扩域）",
@@ -3072,12 +3103,22 @@ const helpRender = r => {
 };
 
 const HELP_TREE = {
+    "哈基米语言": {
+        "总览": "哈基米语言 = 计算器表达式 + 语句层（中英双语，可混写）。<br>用换行或 <code>;</code> 分句；变量只在本次输入内有效（不跨代码块继承）。<br><b>例</b>：<code>令 x 为 5</code> 换行 <code>x + 1</code> → 6<br><b>块</b>：<code>如果 … 那么 … 否则 … 结束</code>　<code>当 … 时 … 结束</code>　<code>对 k 从 1 到 10 … 结束</code>　<code>重复 3 次 … 结束</code><br><b>函数</b>：<code>函数 f(x) = x^2</code>　<code>函数 f(n)</code> … <code>返回 …</code> <code>结束</code><br><b>注释</b>：<code># …</code> 或 <code>// …</code>",
+        "变量与赋值": "<code>令 x 为 5</code>　<code>设 x 为 5</code>　<code>let x = 5</code>　<code>x = 5</code><br>用换行或 ; 写多句：<code>令 x 为 5; x + 1</code> → 6<br><code>x += 1</code> 也行　<b>变量只在本次输入内有效，不跨代码块</b>",
+        "条件分支": "<code>如果 条件 那么</code> … <code>否则</code> … <code>结束</code>　/　<code>if 条件 then</code> … <code>else</code> … <code>end</code><br>可带 <code>否则如果 条件</code> / <code>elif</code><br>例：<code>如果 2 大于 1 那么</code> 换行 <code>3</code> 换行 <code>结束</code> → 3",
+        "循环": "<code>当 条件 时</code> … <code>结束</code>　/　<code>while 条件</code> … <code>end</code><br><code>对 k 从 1 到 10</code> … <code>结束</code>　/　<code>for k in 1..10</code> … <code>end</code><br><code>重复 3 次</code> … <code>结束</code>　/　<code>repeat 3 times</code> … <code>end</code><br>例：<code>令 s 为 0</code> / <code>对 k 从 1 到 10</code> / <code>令 s 为 s + k</code> / <code>结束</code> / <code>s</code> → 55",
+        "函数定义": "表达式体：<code>函数 f(x) = x^2</code>　<code>f(4)</code> → 16<br>块体：<code>函数 fac(n)</code> … <code>如果 n &lt;= 1 那么</code> <code>返回 1</code> <code>结束</code> … <code>返回 n * fac(n-1)</code> … <code>结束</code><br>英文同义：<code>function f(x) = x^2</code>　<code>def</code>；也可写 <code>f(x) = x^2</code>",
+        "返回与输出": "<code>返回 表达式</code> / <code>return 表达式</code>（在函数内）<br><code>输出 表达式</code> / <code>print 表达式</code>（多次输出按行拼接）",
+        "注释": "<code># 注释</code> 或 <code>// 注释</code>（到行尾）",
+        "中文运算符": "<code>等于</code> <code>不等于</code> <code>大于</code> <code>小于</code> <code>大于等于</code> <code>小于等于</code><br><code>且</code> → &&　<code>或</code> → ||　<code>真</code> / <code>假</code> → true / false<br>例：<code>如果 2 大于 1 那么 5 结束</code>"
+    },
     "基础": {
         "基础": "直接输入算式，回车或按 =。<br><code>2+3*4</code>　<code>(1+2)^3</code>　<code>10%3</code>　<code>2^10</code>",
         "函数": "sin cos tan asin acos atan ln log10 log2 exp sqrt abs floor ceil round trunc sign<br><code>sin(PI/2)</code>　<code>log(exp(1))</code>",
         "常量": "<code>PI</code>　<code>E</code>",
-        "组合数学": "<code>fact(5)</code> 阶乘　<code>C(5,2)</code> 组合　<code>P(5,2)</code> 排列",
-        "数论": '<code>gcd(12,18)</code>　<code>lcm(4,6)</code>　<code>isPrime(97)</code>　<code>factor(360)</code>　<code>primes(20)</code><br><code>modpow(2,10,1000)</code>　<code>phi(12)</code>　<code>modinv(3,7)</code>　<code>crt([2,3],[3,5])</code><br><b>伪素数</b>：<code>isPseudoprime(341)</code>（Fermat 伪素数，默认底 2）　<code>isStrongPseudoprime(2047)</code>（强伪素数 = Miller–Rabin 一轮）<br><b>完全数</b>：<code>multiperfect(120)</code> → 3　<code>isFermatPrime(4)</code>（Pépin 检验）　<code>carmichael(561)</code>（Korselt 判据）<br><b>奇怪数</b>：<code>isWeird(70)</code>→true　<code>isSemiperfect(12)</code>→true　<code>weirdNumbers(6)</code> → [70,836,4030,5830,7192,7912]<br><b>四平方和</b>：<code>fourSquares(2019)</code> → [0,1,13,43]　<b>Erdős–Straus</b>：<code>erdosStraus(5)</code> → [2,4,20]（4/n=1/x+1/y+1/z）<br><b>Carmichael λ</b>：<code>carmichaelLambda(12)</code> → 2　<code>carmichaelLambda(8)</code> → 2（φ(8)=4）　别名 <code>lambdaFn</code><br><b>Farey</b>：<code>fareySequence(5)</code>　<code>egyptianFraction(3,7)</code> → <code>1/3 + 1/11 + 1/231</code>　<code>sternBrocotPath(2,3)</code> → <code>LR</code>　<code>midyCheck(7)</code><br><b>数论函数</b>：<code>omega(12)</code>→2　<code>jordanTotient(2,4)</code>→12　<code>dedekindPsi(6)</code>→12　<code>divisorProduct(12)</code>→1728<br><code>ramanujanSum(4,2)</code>→-2　<code>leftFactorial(5)</code>→34　<code>dedekindSum(1,3)</code>→1/18<br><b>Bostan–Mori</b>：<code>bostanMori([0,1],[1,-1,-1],10)</code> → 55　<code>berlekampMassey([0,1,1,2,3,5,8,13])</code> → [1,1]<br><b>元胞自动机</b>：<code>elementaryCA(30, 9, 3)</code>　<code>ruleBits(30)</code> → 00011110<br><b>PSLQ</b>：<code>pslq([Math.log(6), Math.log(2), Math.log(3)])</code> → [-1,1,1]　<code>pslq([1, π, π²])</code> → []<br><b>Euler–Maclaurin</b>：<code>eulerMaclaurin("x^2", 1, 100, 2)</code> → 338350　<b>Chudnovsky</b>：<code>chudnovsky(30)</code> → π 前 30 位<br><b>Doomsday</b>：<code>doomsday(2024,1,1)</code> → Monday　<b>数字和</b>：<code>digitSum(1234)</code>→10　<code>digitalRoot(999)</code>→9　<code>castingNines(1234)</code>→1　<code>castingSevens(100)</code>→2<br><b>算术导数</b>：<code>arithDeriv(12)</code> → 16<br><b>数位</b>：<code>integerDigits(1234)</code>→[1,2,3,4]　<code>fromDigits([1,2,3])</code>→123　<code>integerReverse(1234)</code>→4321　<code>integerExponent(12,2)</code>→2　<code>numberDigit(1234,2)</code>→2　<code>integerString(255,16)</code>→ff<br><b>数论谓词</b>：<code>isComposite(12)</code>　<code>isSquareFree(30)</code>　<code>isPrimePower(27)</code>　<code>extendedGCD(12,18)</code>→[6,-1,1]　<code>primitiveRootList(7)</code>→[3,5]　<code>powerModList(2,3,5)</code>→[3]　<code>partitionsQ(10)</code>→10　<code>frobeniusNumber(6,9,20)</code>→43　<code>squaresR(4,4)</code>→24　<code>perfectNumber(5)</code>→33550336<br><b>解析数论</b>：<code>dirichletEta(2)</code>→0.822467　<code>dirichletLambda(2)</code>→1.2337　<code>dirichletBeta(2)</code>→0.915966　<code>dirichletL(2,[1,0,-1,0])</code>→0.915966　<code>primeZetaP(2)</code>→0.452247<br><code>logIntegral(10)</code>→6.1656　<code>lerchPhi(0.5,2,1)</code>→1.16448　<code>ramanujanTau(2)</code>→-24　<code>riemannSiegelZ(14.134725)</code>→0　<code>zetaZero(1)</code>→14.134725　<code>zetaZero(10)</code>→49.773832<br><code>dirichletConvolve</code>　<code>dirichletTransform</code>　<code>discreteConvolve</code><br><b>Ramanujan τ 的 L 函数</b>：<code>ramanujanTauTheta(1)</code>→-0.12635　<code>ramanujanTauL(14)</code>→0.99858　<code>ramanujanTauZ(1)</code>→0.81943<br><b>Dirichlet 特征</b>：<code>dirichletCharacter(7,2,3)</code>→0.5+0.866i　<code>dirichletCharacter(7,4,3)</code>→-1　<code>dirichletCharacter(7,2)</code>→全表<br><b>DTFT</b>：<code>fourierSequenceTransform([0,1],pi/2)</code>→0.39894i<br><b>数字表示</b>：<code>fromContinuedFraction([3,7,15,1])</code>→355/113　<code>realDigits(12345)</code>→[[1,2,3,4,5],5]　<code>mantissaExponent(12345.678)</code>→[0.12345678,5]　<code>numberExpand(123)</code>→[100,20,3]　<code>baseForm(255,16)</code>→16^^ff　<code>numberForm(pi,5)</code>→3.1416　<code>percentForm(0.25)</code>→25%<br><code>integerName(35)</code>→thirty-five　<code>romanNumeral(1994)</code>→MCMXCIV　<code>fromRomanNumeral("mcmxciv")</code>→1994　<code>numberDecompose(123,[100,10,1])</code>→[1,2,3]　<code>numberCompose([1,2,3],[100,10,1])</code>→123　<code>mixedRadix(100,[2,3,4])</code>→[4,0,1,0]<br><b>素数/同余/加法补件</b>：<code>mersennePrimeExponent(10)</code>→89　<code>partitionsP(10)</code>→42　<code>primitivePolynomialQ([1,0,1,1],2)</code>→true　<code>powersRepresentations(100,2,2)</code>→[[0,10],[6,8]]　<code>frobeniusSolve([2,3,4],6)</code>→[[0,2,0],[1,0,1],[3,0,0]]　<code>randomPrime(10)</code><br><b>代数数论·一</b>：<code>dedekindEta(i)</code>→0.768225　<code>ellipticTheta(3,0,0.5)</code>→2.128937　<code>rootOfUnityQ((1+i)/sqrt(2))</code>→true　<code>rootApproximant(sqrt(2))</code>→[1,0,-2]　<code>isolatingInterval([1,0,-2])</code>　<code>numberFieldSignature([1,0,0,-2])</code>→[1,1]　<code>numberFieldDiscriminant([1,0,0,-2])</code>→-108　<code>root([1,0,-2],1)</code>→-1.414214<br><b>代数数论·二（A组）</b>：<code>algebraicNumberTrace([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberNorm([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberPolynomial([1,0,0,-2],[1,1,0])</code>→x + 1　<code>algebraicIntegerQ([1,1,-2,8],[0,0.5,0.5])</code>→true　<code>algebraicUnitQ([1,0,0,-2],[1,-1,0])</code>→true　<code>rootReduce(sqrt(2)+sqrt(3))</code>→[1,0,-10,0,1]<br><b>代数数论·三（整基 Round 2）</b>：<code>numberFieldIntegralBasis([1,1,-2,8])</code>→[[1,0,0],[0,0.5,0.5],[0,0,1]]　<code>numberFieldIntegralBasis([1,0,-5])</code>→[[0.5,0.5],[0,1]]　<code>numberFieldDiscriminant([1,1,-2,8])</code>→-503　<code>algebraicNumberDenominator([1,0,0,-2],[0.5,0.5,0])</code>→2<br><b>ToRadicals</b>：<code>toRadicals([1,0,-2])</code>→["(0 - sqrt(8))/2","(0 + sqrt(8))/2"]　<code>toRadicals([1,0,0,-2])</code>→[(2)^(1/3)+0+0, …]　<code>toRadicals([1,0,-3,1])</code>→三角式　（1–3 次）<br><b>代数数论·五</b>：<code>numberFieldRootsOfUnity([1,0,1])</code>→[−i,1,i,−1]　<code>numberFieldRootsOfUnity([1,0,0,0,1])</code>→8 个 ζ8^k　<code>numberFieldRootsOfUnity([1,0,0,-2])</code>→[1,−1]<br><b>pO_K 分解</b>：<code>primeIdealFactor([1,0,5],2)</code>→[[2,1,[1,1]]]　<code>primeIdealFactor([1,0,0,-2],2)</code>→[[3,1,[0,1]]]　<code>primeIdealFactor([1,1,-2,8],5)</code>→[[1,1,[1,1]],[1,2,[3,0,1]]]<br><b>类数</b>：<code>numberFieldClassNumber([1,0,5])</code>→2　<code>numberFieldClassNumber([1,0,0,-2])</code>→1　<code>numberFieldClassNumber([1,0,23])</code>→3　<code>numberFieldClassNumber([1,0,-10])</code>→2<br><b>调子/基本单位</b>：<code>numberFieldRegulator([1,0,-2])</code>→0.881374　<code>numberFieldRegulator([1,0,0,-2])</code>→1.347377　<code>numberFieldRegulator([1,0,0,0,1])</code>→1.762747　<code>numberFieldFundamentalUnits([1,0,-2])</code>→[[-1,-1]]<br><b>范数代表</b>：<code>numberFieldNormRepresentatives([1,0,5],2)</code>→[]　<code>numberFieldNormRepresentatives([1,0,5],5)</code>→[[0,-1]]　<code>numberFieldNormRepresentatives([1,0,-2],2)</code>→[[-2,-1]]<br><b>对象型</b>：<code>algebraicNumber([1,0,0,-2],[0,1,0])</code>→1.259921　<code>toNumberField([1,0,0,-2],[0,1,0])</code>→[1,0,0,-2]　<code>gaussianIntegers(5)</code>→[[1,2,1],[1,-2,1]]　<code>extension("Sqrt[2]")</code>→sqrt(2)<br><b>Galois 上同调（有限群）</b>：<code>groupCohomology(groupSymmetric(3),2,3)</code>→[1,1,1,1]　<code>groupCohomology(dihedralGroup(4),2,2)</code>→[1,2,3]　<code>groupCohomology(groupSymmetric(3),3,3)</code>→[1,0,0,1]　<code>groupCohomology(G,p,n,act)</code>：act=|G| 个 r×r 矩阵（一般 G-模，缺省平凡 1 维）　<code>groupCohomologyZ(groupSymmetric(3),4)</code>→[Z,0,Z/2,0,Z/6]（整系数）<br><b>Kummer 群</b>：<code>kummerGroup([1,0,1],[2],2)</code>→[2,2]　<code>kummerGroup([1,0,0,-2],[3],3)</code>→[3,3]　<code>kummerGroup([1,0,5],[],2)</code>→[2,2]　<code>kummerGroup([1,0,5],[5],2)</code>→[2,2,2]（h>1 且 S≠∅，Cl/⟨S⟩）<br><b>新候选1</b>：<code>eulerPhiInverse(4)</code>→[5,8,10,12]　<code>radicalInverse(5,3)</code>→7/9　<code>simplexVolume([[0,0,0],[1,0,0],[0,1,0],[0,0,1]])</code>→1/6　<code>permutationToTableaux([2,0,1])</code>→{{{0,1},{2}},{{1,3},{2}}}　<code>parkingFunctionCount(3)</code>→16　<code>findExactCover([[1,2],[3],[2,3]])</code>→[0,1]<br><b>新候选2·群论</b>：<code>lowerCentralSeries(groupSymmetric(3))</code>→[6,3]　<code>compositionSeries(groupSymmetric(4))</code>→[24,12,4,2,1]　<code>normalClosure(groupSymmetric(4),{trans})</code>→24　<code>abelianGroupInvariants([[4,0],[0,6]])</code>→[2,12]<br><b>新候选3</b>：<code>calkinWilf(10)</code>→3/5　<code>sternDiatomic(5)</code>→3　<code>sternBrocotFraction("LRL")</code>→3/5　<code>fareyRange(0,1,4)</code>→[0/1,1/4,1/3,1/2,2/3,3/4,1/1]　<code>orderConvexClosure([[1,2],[2,3]],[1,3])</code>→[1,2,3]　<code>reversibleCellularAutomaton(204,5)</code>→true<br><b>新候选4</b>：<code>simplicialHomologyGroup([[0,1],[1,2],[2,0]])</code>→[[0,1,[]],[1,1,[]]]　<code>simplicialHomologyGroup(RP²: 10 三角)</code>→H1=Z/2　<code>molienSeries(groupSymmetric(3),8)</code>→[1,1,2,3,4,5,7,8,10]<br><b>新候选5·MZV</b>：<code>multipleZeta([2,1])</code>→1.20148 (ζ(3))　<code>multipleZetaStar([2,1])</code>→2.40354　<code>stuffleProductExpand([2],[1])</code>→[2,1]+[1,2]+[3]　<code>shuffleProductExpand([1,2],[3])</code>→3 项　<code>multipleHarmonicStarNumber(4,[1])</code>→2.08333<br><b>新候选6</b>：<code>misiurewiczPoints(3,2)</code>→[-2]　<code>misiurewiczPoints(4,2)</code>→{-2,±i}　<code>misiurewiczPoints(4,3)</code>→−1.543689…及一对共轭<br><b>新候选7</b>：<code>dyckWords(3)</code>→5 个（Catalan）　<code>dyckWordQ("(())")</code>→true　<code>groupHomomorphism(S3,S3,id)</code>→bijective　符号映射 S3→Z2 → kernel 3, image 2<br><b>新候选8</b>：<code>barnesMultipleZeta(3,1,[1,1])</code>→1.644934 (=ζ(2))　<code>barnesMultipleZeta(4,1,[1,1])</code>→1.202057 (=ζ(3))　<code>barnesMultipleZeta(4,1,[1,1,1])</code>→1.423286<br><b>新候选9</b>：<code>tuckerDecomposition([[1,2],[3,4]])</code>→core=diag(±5.465,±0.366)　<code>tuckerDecomposition(2×2×2)</code>→重构误差<1e−10<br><b>新候选10·KB</b>：<code>knuthBendixCompletion(eqs, {maxSteps, maxRules, maxWeight, reverseLex})</code>（全可省略，默认为 ∞）　<code>findEquationalProof(axioms, goal, opts)</code>　<code>termVar/termConst/termFun</code>　同权等式走 ordered rewriting（实例按项序定向）　例：对合 f(f(x))=x → 证 f⁴(x)=x；a=c,c=b → 证 a=b；群公理 100 步 → 证 x·x⁻¹=e、x·e=x；半格 75 步收敛<br><b>新候选10</b>：<code>tensorTrainDecomposition([[1,2],[3,4]])</code>→cores [1,2,2] & [2,2,1]　<code>tensorTrainDecomposition(2×2×2)</code>→3 cores, 重构<1e−10<br><b>新候选11·CP</b>：<code>cpDecomposition([[1,2],[3,4]],1)</code>→relerr 0.066816 (=σ₂/‖T‖)　<code>cpDecomposition(2×2×2,3)</code>→relerr~1e−11（精确）<br><b>新候选12</b>：<code>multipleHarmonicNumber(3,[1,1])</code>→1　<code>eulerSum(2)</code>→2.404098 (2ζ(3))　<code>eulerSum(3)</code>→1.352904 (5/4ζ(4))<br><b>新候选13·Takagi</b>：<code>takagiDecomposition([[1,i],[i,1]])</code>→σ=[√2,√2]，U=[[0.92388,0.38268i],[0.38268i,0.92388]]（U Σ Uᵀ = A）<br><b>新候选14·Faure</b>：<code>faurePoint(3,3,2)</code>→[1/9,4/9]　<code>faurePoint(1,3,2)</code>→[1/3,1/3]　<code>faurePoint(n,3,1)</code>=radicalInverse(n,3)　b=5,s=3 是 (0,3)-net<br><b>新候选15·Weyr</b>：<code>weyrDecomposition([[2,1],[0,2]])</code>→W=[[2,1],[0,2]]（特征[1,1]）；<code>weyrDecomposition([[0,1,0],[0,0,0],[0,0,0]])</code>→[[0,0,1],[0,0,0],[0,0,0]]（特征[2,1]）<br><b>新候选16</b>：<code>barnesMultipleGamma(1,[1])</code>→0.39894 (=1/√(2π))　<code>barnesMultipleGamma(1,[1,1])</code>→0.84754 (=e^{1/12}/A)　<code>barnesMultipleGamma(2,[1,1])</code>→2.12446<br><b>新候选17·3×3快速乘</b>：<code>matmulFast(A,B)</code>（rank-23 / 55 加法 SLP，13+14+28=55）',
+        "组合数学": "<code>fact(5)</code> 阶乘　<code>C(5,2)</code> 组合　<code>P(5,2)</code> 排列<br><code>factorial2(9)</code> 双阶乘 → 945　<code>hyperfactorial(5)</code> 超阶乘 → 86400000<br><code>ackermann(3,4)</code> 阿克曼 → 125　<code>ackermann(4,1)</code> → 65533（更大就写不下了）",
+        "数论": '<code>gcd(12,18)</code>　<code>lcm(4,6)</code>　<code>isPrime(97)</code>　<code>factor(360)</code>　<code>primes(20)</code><br><code>modpow(2,10,1000)</code>　<code>phi(12)</code>　<code>modinv(3,7)</code>　<code>crt([2,3],[3,5])</code><br><b>伪素数</b>：<code>isPseudoprime(341)</code>（Fermat 伪素数，默认底 2）　<code>isStrongPseudoprime(2047)</code>（强伪素数 = Miller–Rabin 一轮）<br><b>完全数</b>：<code>multiperfect(120)</code> → 3　<code>isFermatPrime(4)</code>（Pépin 检验）　<code>carmichael(561)</code>（Korselt 判据）<br><b>奇怪数</b>：<code>isWeird(70)</code>→true　<code>isSemiperfect(12)</code>→true　<code>weirdNumbers(6)</code> → [70,836,4030,5830,7192,7912]<br><b>四平方和</b>：<code>fourSquares(2019)</code> → [0,1,13,43]　<b>Erdős–Straus</b>：<code>erdosStraus(5)</code> → [2,4,20]（4/n=1/x+1/y+1/z）<br><b>Carmichael λ</b>：<code>carmichaelLambda(12)</code> → 2　<code>carmichaelLambda(8)</code> → 2（φ(8)=4）　别名 <code>lambdaFn</code><br><b>Farey</b>：<code>fareySequence(5)</code>　<code>egyptianFraction(3,7)</code> → <code>1/3 + 1/11 + 1/231</code>　<code>sternBrocotPath(2,3)</code> → <code>LR</code>　<code>midyCheck(7)</code><br><b>数论函数</b>：<code>omega(12)</code>→2　<code>jordanTotient(2,4)</code>→12　<code>dedekindPsi(6)</code>→12　<code>divisorProduct(12)</code>→1728<br><code>ramanujanSum(4,2)</code>→-2　<code>leftFactorial(5)</code>→34　<code>dedekindSum(1,3)</code>→1/18<br><b>Bostan–Mori</b>：<code>bostanMori([0,1],[1,-1,-1],10)</code> → 55　<code>berlekampMassey([0,1,1,2,3,5,8,13])</code> → [1,1]<br><b>元胞自动机</b>：<code>elementaryCA(30, 9, 3)</code>　<code>ruleBits(30)</code> → 00011110<br><b>PSLQ</b>：<code>pslq([Math.log(6), Math.log(2), Math.log(3)])</code> → [-1,1,1]　<code>pslq([1, π, π²])</code> → []<br><b>Euler–Maclaurin</b>：<code>eulerMaclaurin("x^2", 1, 100, 2)</code> → 338350　<b>Chudnovsky</b>：<code>chudnovsky(30)</code> → π 前 30 位<br><b>Doomsday</b>：<code>doomsday(2024,1,1)</code> → Monday　<b>数字和</b>：<code>digitSum(1234)</code>→10　<code>digitalRoot(999)</code>→9　<code>castingNines(1234)</code>→1　<code>castingSevens(100)</code>→2<br><b>算术导数</b>：<code>arithDeriv(12)</code> → 16<br><b>数位</b>：<code>integerDigits(1234)</code>→[1,2,3,4]　<code>fromDigits([1,2,3])</code>→123　<code>integerReverse(1234)</code>→4321　<code>integerExponent(12,2)</code>→2　<code>numberDigit(1234,2)</code>→2　<code>integerString(255,16)</code>→ff<br><b>数论谓词</b>：<code>isComposite(12)</code>　<code>isSquareFree(30)</code>　<code>isPrimePower(27)</code>　<code>extendedGCD(12,18)</code>→[6,-1,1]　<code>primitiveRootList(7)</code>→[3,5]　<code>powerModList(2,3,5)</code>→[3]　<code>partitionsQ(10)</code>→10　<code>frobeniusNumber(6,9,20)</code>→43　<code>squaresR(4,4)</code>→24　<code>perfectNumber(5)</code>→33550336<br><b>解析数论</b>：<code>dirichletEta(2)</code>→0.822467　<code>dirichletLambda(2)</code>→1.2337　<code>dirichletBeta(2)</code>→0.915966　<code>dirichletL(2,[1,0,-1,0])</code>→0.915966　<code>primeZetaP(2)</code>→0.452247<br><code>logIntegral(10)</code>→6.1656　<code>lerchPhi(0.5,2,1)</code>→1.16448　<code>ramanujanTau(2)</code>→-24　<code>riemannSiegelZ(14.134725)</code>→0　<code>zetaZero(1)</code>→14.134725　<code>zetaZero(10)</code>→49.773832<br><code>dirichletConvolve</code>　<code>dirichletTransform</code>　<code>discreteConvolve</code><br><b>Ramanujan τ 的 L 函数</b>：<code>ramanujanTauTheta(1)</code>→-0.12635　<code>ramanujanTauL(14)</code>→0.99858　<code>ramanujanTauZ(1)</code>→0.81943<br><b>Dirichlet 特征</b>：<code>dirichletCharacter(7,2,3)</code>→0.5+0.866i　<code>dirichletCharacter(7,4,3)</code>→-1　<code>dirichletCharacter(7,2)</code>→全表<br><b>DTFT</b>：<code>fourierSequenceTransform([0,1],pi/2)</code>→0.39894i<br><b>数字表示</b>：<code>fromContinuedFraction([3,7,15,1])</code>→355/113　<code>realDigits(12345)</code>→[[1,2,3,4,5],5]　<code>mantissaExponent(12345.678)</code>→[0.12345678,5]　<code>numberExpand(123)</code>→[100,20,3]　<code>baseForm(255,16)</code>→16^^ff　<code>numberForm(pi,5)</code>→3.1416　<code>percentForm(0.25)</code>→25%<br><code>integerName(35)</code>→thirty-five　<code>romanNumeral(1994)</code>→MCMXCIV　<code>fromRomanNumeral("mcmxciv")</code>→1994　<code>numberDecompose(123,[100,10,1])</code>→[1,2,3]　<code>numberCompose([1,2,3],[100,10,1])</code>→123　<code>mixedRadix(100,[2,3,4])</code>→[4,0,1,0]<br><b>素数/同余/加法补件</b>：<code>mersennePrimeExponent(10)</code>→89　<code>partitionsP(10)</code>→42　<code>primitivePolynomialQ([1,0,1,1],2)</code>→true　<code>powersRepresentations(100,2,2)</code>→[[0,10],[6,8]]　<code>frobeniusSolve([2,3,4],6)</code>→[[0,2,0],[1,0,1],[3,0,0]]　<code>randomPrime(10)</code><br><b>代数数论·一</b>：<code>dedekindEta(i)</code>→0.768225　<code>ellipticTheta(3,0,0.5)</code>→2.128937　<code>rootOfUnityQ((1+i)/sqrt(2))</code>→true　<code>rootApproximant(sqrt(2))</code>→[1,0,-2]　<code>isolatingInterval([1,0,-2])</code>　<code>numberFieldSignature([1,0,0,-2])</code>→[1,1]　<code>numberFieldDiscriminant([1,0,0,-2])</code>→-108　<code>root([1,0,-2],1)</code>→-1.414214<br><b>代数数论·二（A组）</b>：<code>algebraicNumberTrace([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberNorm([1,0,0,-2],[1,1,0])</code>→3　<code>algebraicNumberPolynomial([1,0,0,-2],[1,1,0])</code>→x + 1　<code>algebraicIntegerQ([1,1,-2,8],[0,0.5,0.5])</code>→true　<code>algebraicUnitQ([1,0,0,-2],[1,-1,0])</code>→true　<code>rootReduce(sqrt(2)+sqrt(3))</code>→[1,0,-10,0,1]<br><b>代数数论·三（整基 Round 2）</b>：<code>numberFieldIntegralBasis([1,1,-2,8])</code>→[[1,0,0],[0,0.5,0.5],[0,0,1]]　<code>numberFieldIntegralBasis([1,0,-5])</code>→[[0.5,0.5],[0,1]]　<code>numberFieldDiscriminant([1,1,-2,8])</code>→-503　<code>algebraicNumberDenominator([1,0,0,-2],[0.5,0.5,0])</code>→2<br><b>ToRadicals</b>：<code>toRadicals([1,0,-2])</code>→["(0 - sqrt(8))/2","(0 + sqrt(8))/2"]　<code>toRadicals([1,0,0,-2])</code>→[(2)^(1/3)+0+0, …]　<code>toRadicals([1,0,-3,1])</code>→三角式　（1–3 次）<br><b>代数数论·五</b>：<code>numberFieldRootsOfUnity([1,0,1])</code>→[−i,1,i,−1]　<code>numberFieldRootsOfUnity([1,0,0,0,1])</code>→8 个 ζ8^k　<code>numberFieldRootsOfUnity([1,0,0,-2])</code>→[1,−1]<br><b>pO_K 分解</b>：<code>primeIdealFactor([1,0,5],2)</code>→[[2,1,[1,1]]]　<code>primeIdealFactor([1,0,0,-2],2)</code>→[[3,1,[0,1]]]　<code>primeIdealFactor([1,1,-2,8],5)</code>→[[1,1,[1,1]],[1,2,[3,0,1]]]<br><b>类数</b>：<code>numberFieldClassNumber([1,0,5])</code>→2　<code>numberFieldClassNumber([1,0,0,-2])</code>→1　<code>numberFieldClassNumber([1,0,23])</code>→3　<code>numberFieldClassNumber([1,0,-10])</code>→2<br><b>调子/基本单位</b>：<code>numberFieldRegulator([1,0,-2])</code>→0.881374　<code>numberFieldRegulator([1,0,0,-2])</code>→1.347377　<code>numberFieldRegulator([1,0,0,0,1])</code>→1.762747　<code>numberFieldFundamentalUnits([1,0,-2])</code>→[[-1,-1]]<br><b>范数代表</b>：<code>numberFieldNormRepresentatives([1,0,5],2)</code>→[]　<code>numberFieldNormRepresentatives([1,0,5],5)</code>→[[0,-1]]　<code>numberFieldNormRepresentatives([1,0,-2],2)</code>→[[-2,-1]]<br><b>对象型</b>：<code>algebraicNumber([1,0,0,-2],[0,1,0])</code>→1.259921　<code>toNumberField([1,0,0,-2],[0,1,0])</code>→[1,0,0,-2]　<code>gaussianIntegers(5)</code>→[[1,2,1],[1,-2,1]]　<code>extension("Sqrt[2]")</code>→sqrt(2)<br><b>Galois 上同调（有限群）</b>：<code>groupCohomology(groupSymmetric(3),2,3)</code>→[1,1,1,1]　<code>groupCohomology(dihedralGroup(4),2,2)</code>→[1,2,3]　<code>groupCohomology(groupSymmetric(3),3,3)</code>→[1,0,0,1]　<code>groupCohomology(G,p,n,act)</code>：act=|G| 个 r×r 矩阵（一般 G-模，缺省平凡 1 维）　<code>groupCohomologyZ(groupSymmetric(3),4)</code>→[Z,0,Z/2,0,Z/6]（整系数）<br><b>Kummer 群</b>：<code>kummerGroup([1,0,1],[2],2)</code>→[2,2]　<code>kummerGroup([1,0,0,-2],[3],3)</code>→[3,3]　<code>kummerGroup([1,0,5],[],2)</code>→[2,2]　<code>kummerGroup([1,0,5],[5],2)</code>→[2,2,2]（h>1 且 S≠∅，Cl/⟨S⟩）<br><b>新候选1</b>：<code>eulerPhiInverse(4)</code>→[5,8,10,12]　<code>radicalInverse(5,3)</code>→7/9　<code>simplexVolume([[0,0,0],[1,0,0],[0,1,0],[0,0,1]])</code>→1/6　<code>permutationToTableaux([2,0,1])</code>→{{{0,1},{2}},{{1,3},{2}}}　<code>parkingFunctionCount(3)</code>→16　<code>findExactCover([[1,2],[3],[2,3]])</code>→[0,1]<br><b>新候选2·群论</b>：<code>lowerCentralSeries(groupSymmetric(3))</code>→[6,3]　<code>compositionSeries(groupSymmetric(4))</code>→[24,12,4,2,1]　<code>normalClosure(groupSymmetric(4),{trans})</code>→24　<code>abelianGroupInvariants([[4,0],[0,6]])</code>→[2,12]<br><b>新候选3</b>：<code>calkinWilf(10)</code>→3/5　<code>sternDiatomic(5)</code>→3　<code>sternBrocotFraction("LRL")</code>→3/5　<code>fareyRange(0,1,4)</code>→[0/1,1/4,1/3,1/2,2/3,3/4,1/1]　<code>orderConvexClosure([[1,2],[2,3]],[1,3])</code>→[1,2,3]　<code>reversibleCellularAutomaton(204,5)</code>→true<br><b>新候选4</b>：<code>simplicialHomologyGroup([[0,1],[1,2],[2,0]])</code>→[[0,1,[]],[1,1,[]]]　<code>simplicialHomologyGroup(RP²: 10 三角)</code>→H1=Z/2　<code>molienSeries(groupSymmetric(3),8)</code>→[1,1,2,3,4,5,7,8,10]<br><b>新候选5·MZV</b>：<code>multipleZeta([2,1])</code>→1.20148 (ζ(3))　<code>multipleZetaStar([2,1])</code>→2.40354　<code>stuffleProductExpand([2],[1])</code>→[2,1]+[1,2]+[3]　<code>shuffleProductExpand([1,2],[3])</code>→3 项　<code>multipleHarmonicStarNumber(4,[1])</code>→2.08333<br><b>新候选6</b>：<code>misiurewiczPoints(3,2)</code>→[-2]　<code>misiurewiczPoints(4,2)</code>→{-2,±i}　<code>misiurewiczPoints(4,3)</code>→−1.543689…及一对共轭<br><b>新候选7</b>：<code>dyckWords(3)</code>→5 个（Catalan）　<code>dyckWordQ("(())")</code>→true　<code>groupHomomorphism(S3,S3,id)</code>→bijective　符号映射 S3→Z2 → kernel 3, image 2<br><b>新候选8</b>：<code>barnesMultipleZeta(3,1,[1,1])</code>→1.644934 (=ζ(2))　<code>barnesMultipleZeta(4,1,[1,1])</code>→1.202057 (=ζ(3))　<code>barnesMultipleZeta(4,1,[1,1,1])</code>→1.423286<br><b>新候选9</b>：<code>tuckerDecomposition([[1,2],[3,4]])</code>→core=diag(±5.465,±0.366)　<code>tuckerDecomposition(2×2×2)</code>→重构误差<1e−10<br><b>新候选10·KB</b>：<code>knuthBendixCompletion(eqs, {maxSteps, maxRules, maxWeight, reverseLex})</code>（全可省略，默认为 ∞）　<code>findEquationalProof(axioms, goal, opts)</code>　<code>termVar/termConst/termFun</code>　同权等式走 ordered rewriting（实例按项序定向）　例：对合 f(f(x))=x → 证 f⁴(x)=x；a=c,c=b → 证 a=b；群公理 100 步 → 证 x·x⁻¹=e、x·e=x；半格 75 步收敛<br><b>新候选10</b>：<code>tensorTrainDecomposition([[1,2],[3,4]])</code>→cores [1,2,2] & [2,2,1]　<code>tensorTrainDecomposition(2×2×2)</code>→3 cores, 重构<1e−10<br><b>新候选11·CP</b>：<code>cpDecomposition([[1,2],[3,4]],1)</code>→relerr 0.066816 (=σ₂/‖T‖)　<code>cpDecomposition(2×2×2,3)</code>→relerr~1e−11（精确）<br><b>新候选12</b>：<code>multipleHarmonicNumber(3,[1,1])</code>→1　<code>eulerSum(2)</code>→2.404098 (2ζ(3))　<code>eulerSum(3)</code>→1.352904 (5/4ζ(4))<br><b>新候选13·Takagi</b>：<code>takagiDecomposition([[1,i],[i,1]])</code>→σ=[√2,√2]，U=[[0.92388,0.38268i],[0.38268i,0.92388]]（U Σ Uᵀ = A）<br><b>新候选14·Faure</b>：<code>faurePoint(3,3,2)</code>→[1/9,4/9]　<code>faurePoint(1,3,2)</code>→[1/3,1/3]　<code>faurePoint(n,3,1)</code>=radicalInverse(n,3)　b=5,s=3 是 (0,3)-net<br><b>新候选15·Weyr</b>：<code>weyrDecomposition([[2,1],[0,2]])</code>→W=[[2,1],[0,2]]（特征[1,1]）；<code>weyrDecomposition([[0,1,0],[0,0,0],[0,0,0]])</code>→[[0,0,1],[0,0,0],[0,0,0]]（特征[2,1]）<br><b>新候选16</b>：<code>barnesMultipleGamma(1,[1])</code>→0.39894 (=1/√(2π))　<code>barnesMultipleGamma(1,[1,1])</code>→0.84754 (=e^{1/12}/A)　<code>barnesMultipleGamma(2,[1,1])</code>→2.12446<br><b>新候选17·3×3快速乘</b>：<code>matmulFast(A,B)</code>（rank-23 / 55 加法 SLP，13+14+28=55）<br><b>新候选18</b>：<code>minPlusProduct</code>　<code>minPlusApsp</code>　<code>threeSumExists/threeSumCount</code>　<code>subsetSumCount/subsetSumExists</code>　<code>hasHamiltonianCycle</code>',
         "统计": "<code>sum(1,2,3)</code>　<code>avg(2,4,6)</code>　<code>median(3,1,2)</code><br><code>stdev(...)</code> 总体标准差　<code>stdevs(...)</code> 样本标准差　<code>varp</code>/<code>vars</code>",
         "集合": "<code>setUnion([1,2],[2,3])</code>　<code>setInter</code>　<code>setDiff</code><br><code>setSubset</code>　<code>setSize</code>　<code>setIn</code>　<code>setPow</code>　<code>setEq</code><br><b>容斥</b>：<code>inclusionExclusion([1,2,3],[2,3,4],[3,4,5])</code> → 5<br>支持嵌套：<code>setUnion([[1],[2]],[[2],[3]])</code>",
         "量纲": "自由阿贝尔群：<code>qmul(u(m),u(s))</code> → <code>m·s</code>　<code>qdiv(u(m),u(s))</code> → <code>m/s</code><br><code>qstr(...)</code> 显示　<code>v(x)</code> 变量　<code>u(m)</code> 单位<br>物理单位：<code>pu(1,\\'km\\')</code>　<code>puAdd</code>　<code>puConvert(pu(1,\\'km\\'),\\'m\\')</code>",
@@ -59554,6 +59595,135 @@ const CALC_FN = (() => {
             const C33 = cw27;
             return [ [ C11, C12, C13 ], [ C21, C22, C23 ], [ C31, C32, C33 ] ];
         },
+        minPlusProduct: (A, B) => {
+            const n = A.length, mid = B.length, m = B[0].length;
+            const C = Array.from({
+                length: n
+            }, () => new Array(m).fill(Infinity));
+            for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+                let best = Infinity;
+                for (let k = 0; k < mid; k++) {
+                    const v = A[i][k] + B[k][j];
+                    if (v < best) best = v;
+                }
+                C[i][j] = best;
+            }
+            return C;
+        },
+        minPlusApsp: W => {
+            const n = W.length;
+            const d = W.map((row, i) => row.map((v, j) => i === j ? Math.min(v, 0) : v));
+            for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+                const v = d[i][k] + d[k][j];
+                if (v < d[i][j]) d[i][j] = v;
+            }
+            return d;
+        },
+        threeSumExists: arr => {
+            const a = arr.slice().sort((x, y) => x - y), n = a.length;
+            for (let i = 0; i < n - 2; i++) {
+                let l = i + 1, r = n - 1;
+                while (l < r) {
+                    const s = a[i] + a[l] + a[r];
+                    if (s === 0) return true;
+                    if (s < 0) l++; else r--;
+                }
+            }
+            return false;
+        },
+        threeSumCount: arr => {
+            const a = arr.slice().sort((x, y) => x - y), n = a.length;
+            let cnt = 0;
+            for (let i = 0; i < n - 2; i++) {
+                let l = i + 1, r = n - 1;
+                while (l < r) {
+                    const s = a[i] + a[l] + a[r];
+                    if (s < 0) l++; else if (s > 0) r--; else {
+                        if (a[l] === a[r]) {
+                            const k = r - l + 1;
+                            cnt += k * (k - 1) / 2;
+                            break;
+                        }
+                        let lc = 1, rc = 1;
+                        while (l + 1 < r && a[l + 1] === a[l]) {
+                            l++;
+                            lc++;
+                        }
+                        while (r - 1 > l && a[r - 1] === a[r]) {
+                            r--;
+                            rc++;
+                        }
+                        cnt += lc * rc;
+                        l++;
+                        r--;
+                    }
+                }
+            }
+            return cnt;
+        },
+        subsetSumCount: (arr, target) => {
+            target = Math.floor(Number(target));
+            if (target < 0) throw new Error("subsetSumCount: target ≥ 0");
+            const dp = new Array(target + 1).fill(0);
+            dp[0] = 1;
+            for (const raw of arr) {
+                const v = Math.floor(Number(raw));
+                if (v < 0) throw new Error("subsetSumCount: 需要非负整数");
+                if (v <= target) for (let s = target; s >= v; s--) dp[s] += dp[s - v];
+            }
+            return dp[target];
+        },
+        subsetSumExists: (arr, target) => {
+            const nums = arr.map(Number), n = nums.length;
+            if (n > 44) throw new Error("subsetSumExists: n ≤ 44");
+            const half = xs => {
+                const out = [];
+                (function rec(i, sm) {
+                    if (i === xs.length) {
+                        out.push(sm);
+                        return;
+                    }
+                    rec(i + 1, sm);
+                    rec(i + 1, sm + xs[i]);
+                })(0, 0);
+                return out;
+            };
+            const h = Math.floor(n / 2);
+            const L = half(nums.slice(0, h)), R = half(nums.slice(h));
+            const set = new Set(R);
+            for (const l of L) if (set.has(target - l)) return true;
+            return false;
+        },
+        hasHamiltonianCycle: adj => {
+            const n = adj.length;
+            if (n < 3) return false;
+            if (n > 22) throw new Error("hasHamiltonianCycle: n ≤ 22");
+            for (let i = 0; i < n; i++) {
+                let outd = 0, ind = 0;
+                for (let j = 0; j < n; j++) {
+                    if (adj[i][j]) outd++;
+                    if (adj[j][i]) ind++;
+                }
+                if (outd < 1 || ind < 1) return false;
+            }
+            const full = (1 << n) - 1;
+            const memo = new Map;
+            const dfs = (v, mask) => {
+                if (mask === full) return !!adj[v][0];
+                const key = v * 4194304 + mask;
+                const got = memo.get(key);
+                if (got !== undefined) return got;
+                for (let w = 0; w < n; w++) if (!(mask >> w & 1) && adj[v][w]) {
+                    if (dfs(w, mask | 1 << w)) {
+                        memo.set(key, true);
+                        return true;
+                    }
+                }
+                memo.set(key, false);
+                return false;
+            };
+            return dfs(0, 1);
+        },
         isPseudoprime: (n, a) => {
             n = BigInt(n);
             a = a === undefined || a === null ? 2n : BigInt(a);
@@ -65362,6 +65532,33 @@ const CALC_FN = (() => {
             let r = 1n;
             for (let k = v; k > 1n; k -= 2n) r *= k;
             return r;
+        },
+        hyperfactorial: n => {
+            const v = intOf(n);
+            if (v < 0n) throw new Error("hyperfactorial: 需要非负整数");
+            if (v > 1000n) throw new Error("hyperfactorial: n 太大（上限 1000）");
+            let r = 1n;
+            for (let k = 2n; k <= v; k++) r *= k ** k;
+            return r;
+        },
+        ackermann: (m, n) => {
+            const M = intOf(m), N = intOf(n);
+            if (M < 0n || N < 0n) throw new Error("ackermann: 需要非负整数");
+            if (M === 0n) return N + 1n;
+            if (M === 1n) return N + 2n;
+            if (M === 2n) return 2n * N + 3n;
+            if (M === 3n) {
+                const e = N + 3n;
+                if (e > 1000000n) throw new Error("ackermann: A(3,n) = 2^(n+3)-3，n 太大了");
+                return (1n << e) - 3n;
+            }
+            if (M === 4n) {
+                if (N === 0n) return 13n;
+                if (N === 1n) return 65533n;
+                throw new Error("ackermann: A(4,2) = 2^65536-3 已经写不下，更大的更不可能");
+            }
+            if (M === 5n && N === 0n) return 65533n;
+            throw new Error("ackermann: m ≥ 5 起爆炸更快，写不下（试试 m ≤ 4）");
         },
         SumInf: (expr, v) => {
             const vv = String(v || "n");
@@ -73488,6 +73685,10 @@ function fracToFiniteDecimal(f) {
 
 function calcEval(expr) {
     let src = String(expr || "").trim();
+    if (typeof hkTryProgram === "function" && hkExprDepth === 0) {
+        const __hk = hkTryProgram(src);
+        if (__hk !== null) return __hk;
+    }
     {
         const mEQ = src.match(/^([^=<>!]+?)\s*(==|!=)\s*([^=<>!]+)$/);
         if (mEQ && /\d/.test(src)) {
@@ -77440,6 +77641,510 @@ try {
         }
     };
 } catch (e) {}
+
+let hkExprDepth = 0;
+
+function hkEscRe(x) {
+    return String(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hkStripComment(line) {
+    let q = null;
+    for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (q) {
+            if (c === q && line[i - 1] !== "\\") q = null;
+            continue;
+        }
+        if (c === '"' || c === "'") {
+            q = c;
+            continue;
+        }
+        if (c === "#") return line.slice(0, i);
+        if (c === "/" && line[i + 1] === "/") return line.slice(0, i);
+        if (c === "注" && (line[i + 1] === "：" || line[i + 1] === ":")) return line.slice(0, i);
+    }
+    return line;
+}
+
+function hkSplitTop(s, sep) {
+    const out = [];
+    let depth = 0, q = null, cur = "";
+    for (let i = 0; i < s.length; i++) {
+        const c = s[i];
+        if (q) {
+            cur += c;
+            if (c === q && s[i - 1] !== "\\") q = null;
+            continue;
+        }
+        if (c === '"' || c === "'") {
+            q = c;
+            cur += c;
+            continue;
+        }
+        if (c === "(" || c === "[" || c === "{") depth++; else if (c === ")" || c === "]" || c === "}") depth--;
+        if (c === sep && depth === 0) {
+            out.push(cur);
+            cur = "";
+            continue;
+        }
+        cur += c;
+    }
+    out.push(cur);
+    return out;
+}
+
+function hkProgramLines(src) {
+    const out = [];
+    for (const raw of String(src).split(/\r?\n/)) {
+        const l = hkStripComment(raw).trim();
+        if (!l) continue;
+        for (const s of hkSplitTop(l, ";")) {
+            const t = s.trim();
+            if (t) out.push(t);
+        }
+    }
+    return out;
+}
+
+function hkCondText(s) {
+    return String(s).replace(/\s*(?:那么|则|then)\s*$/i, "").trim();
+}
+
+function hkHead(L) {
+    let m;
+    if (/^(?:结束|end)$/i.test(L)) return {
+        k: "end"
+    };
+    if (/^(?:否则|else)$/i.test(L)) return {
+        k: "else"
+    };
+    if (m = L.match(/^(?:否则如果|否则\s*如果|elif|elseif)\s*(.+)$/i)) return {
+        k: "elif",
+        cond: hkCondText(m[1])
+    };
+    if ((m = L.match(/^(?:如果|若)\s*(.+)$/)) || (m = L.match(/^if\s+(.+)$/i))) return {
+        k: "if",
+        cond: hkCondText(m[1])
+    };
+    if (m = L.match(/^(?:当|只要)\s*(.+)$/)) {
+        return {
+            k: "while",
+            cond: hkCondText(m[1]).replace(/\s*时$/, "")
+        };
+    }
+    if (m = L.match(/^while\s+(.+)$/i)) return {
+        k: "while",
+        cond: hkCondText(m[1])
+    };
+    if (m = L.match(/^对\s+(\S+)\s+从\s+(.+?)\s+到\s+(.+)$/)) return {
+        k: "for",
+        name: m[1],
+        from: m[2],
+        to: m[3]
+    };
+    if (m = L.match(/^for\s+([\p{L}_][\p{L}\p{N}_]*)\s+(?:in|from)\s+(.+)$/iu)) {
+        const r = m[2].trim().replace(/^\[|\]$/g, "");
+        const mm = r.match(/^(.+?)\s*(?:\.\.|to)\s*(.+)$/);
+        if (mm) return {
+            k: "for",
+            name: m[1],
+            from: mm[1],
+            to: mm[2]
+        };
+    }
+    if (m = L.match(/^for\s+([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(.+?)\s*(?:\.\.|to)\s*(.+)$/iu)) return {
+        k: "for",
+        name: m[1],
+        from: m[2],
+        to: m[3]
+    };
+    if (m = L.match(/^重复\s*(.+?)\s*次$/)) return {
+        k: "repeat",
+        n: m[1]
+    };
+    if (m = L.match(/^repeat\s+(.+?)(?:\s+times)?$/i)) return {
+        k: "repeat",
+        n: m[1]
+    };
+    if (m = L.match(/^(?:函数|function|def)\s+([^\s(（]+)\s*[（(]([^)）]*)[)）]\s*(.*)$/i)) {
+        const params = m[2].trim() ? m[2].split(",").map(x => x.trim()).filter(Boolean) : [];
+        const rest = m[3].trim();
+        if (!rest) return {
+            k: "func",
+            name: m[1],
+            params: params,
+            block: true
+        };
+        return {
+            k: "func",
+            name: m[1],
+            params: params,
+            expr: rest.replace(/^(?:=|:|：)\s*/, "")
+        };
+    }
+    if (m = L.match(/^([\p{L}_][\p{L}\p{N}_]*)\s*[（(]([^)）]*)[)）]\s*=\s*(.+)$/u)) return {
+        k: "func",
+        name: m[1],
+        params: m[2].trim() ? m[2].split(",").map(x => x.trim()).filter(Boolean) : [],
+        expr: m[3]
+    };
+    if (m = L.match(/^(?:返回|return)(?![A-Za-z])\s*(.*)$/i)) return {
+        k: "return",
+        text: m[1].trim()
+    };
+    if (m = L.match(/^(?:输出|打印|print)\s+(.+)$/i)) return {
+        k: "print",
+        text: m[1]
+    };
+    if (m = L.match(/^(?:令|设)\s*([^\s=＝]+)\s*(?:为|是|＝|=)\s*(.+)$/)) return {
+        k: "assign",
+        name: m[1],
+        expr: m[2]
+    };
+    if (m = L.match(/^let\s+([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(.+)$/iu)) return {
+        k: "assign",
+        name: m[1],
+        expr: m[2]
+    };
+    if (m = L.match(/^([\p{L}_][\p{L}\p{N}_]*)\s*(\+=|-=|\*=|\/=)\s*(.+)$/u)) return {
+        k: "assign",
+        name: m[1],
+        op: m[2][0],
+        expr: m[3]
+    };
+    if (m = L.match(/^([\p{L}_][\p{L}\p{N}_]*)\s*=(?!=)\s*(.+)$/u)) return {
+        k: "assign",
+        name: m[1],
+        expr: m[2]
+    };
+    return {
+        k: "expr",
+        text: L
+    };
+}
+
+function hkParse(src) {
+    const lines = hkProgramLines(src);
+    let i = 0;
+    const n = lines.length;
+    function needEnd(what) {
+        if (i < n && hkHead(lines[i]).k === "end") {
+            i++;
+            return;
+        }
+        throw new Error(what + " 缺少「结束」");
+    }
+    function parseStmts(stops) {
+        const out = [];
+        while (i < n) {
+            const h = hkHead(lines[i]);
+            if (stops && stops.indexOf(h.k) >= 0) break;
+            i++;
+            if (h.k === "if") {
+                const branches = [ {
+                    cond: h.cond,
+                    body: parseStmts([ "elif", "else", "end" ])
+                } ];
+                while (i < n) {
+                    const e = hkHead(lines[i]);
+                    if (e.k !== "elif") break;
+                    i++;
+                    branches.push({
+                        cond: e.cond,
+                        body: parseStmts([ "elif", "else", "end" ])
+                    });
+                }
+                let els = null;
+                if (i < n && hkHead(lines[i]).k === "else") {
+                    i++;
+                    els = parseStmts([ "end" ]);
+                }
+                needEnd("如果");
+                out.push({
+                    k: "if",
+                    branches: branches,
+                    els: els
+                });
+            } else if (h.k === "while") {
+                const body = parseStmts([ "end" ]);
+                needEnd("当");
+                out.push({
+                    k: "while",
+                    cond: h.cond,
+                    body: body
+                });
+            } else if (h.k === "for") {
+                const body = parseStmts([ "end" ]);
+                needEnd("对");
+                out.push({
+                    k: "for",
+                    name: h.name,
+                    from: h.from,
+                    to: h.to,
+                    body: body
+                });
+            } else if (h.k === "repeat") {
+                const body = parseStmts([ "end" ]);
+                needEnd("重复");
+                out.push({
+                    k: "repeat",
+                    n: h.n,
+                    body: body
+                });
+            } else if (h.k === "func" && h.block) {
+                const body = parseStmts([ "end" ]);
+                needEnd("函数");
+                out.push({
+                    k: "func",
+                    name: h.name,
+                    params: h.params,
+                    body: body
+                });
+            } else if (h.k === "else" || h.k === "elif" || h.k === "end") {
+                throw new Error("多余的「" + (h.k === "end" ? "结束" : h.k) + "」");
+            } else {
+                out.push(h);
+            }
+        }
+        return out;
+    }
+    const prog = parseStmts(null);
+    if (i < n) throw new Error("多余的「结束」");
+    return prog;
+}
+
+function hkTruthy(v) {
+    const s = String(v).trim();
+    if (s === "true") return true;
+    if (s === "false") return false;
+    const nn = Number(s);
+    if (isNaN(nn)) return false;
+    return nn !== 0;
+}
+
+function hkZhOps(s) {
+    const parts = String(s).split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/);
+    for (let i = 0; i < parts.length; i += 2) {
+        parts[i] = parts[i].replace(/大于等于|大于或等于/g, ">=").replace(/小于等于|小于或等于/g, "<=").replace(/不等于/g, "!=").replace(/等于/g, "==").replace(/大于/g, ">").replace(/小于/g, "<").replace(/且/g, "&&").replace(/或/g, "||").replace(/真/g, "true").replace(/假/g, "false");
+    }
+    return parts.join("");
+}
+
+function hkSubstVars(s, ctx) {
+    const names = Object.keys(ctx.env).sort((a, b) => b.length - a.length);
+    if (!names.length) return s;
+    const alt = names.map(hkEscRe).join("|");
+    const re = new RegExp("(?<![\\p{L}\\p{N}_])(?:" + alt + ")(?![\\p{L}\\p{N}_])", "gu");
+    return s.replace(re, mm => "(" + ctx.env[mm] + ")");
+}
+
+function hkMatchParen(s, openIdx) {
+    let depth = 0, q = null;
+    for (let i = openIdx; i < s.length; i++) {
+        const c = s[i];
+        if (q) {
+            if (c === q && s[i - 1] !== "\\") q = null;
+            continue;
+        }
+        if (c === '"' || c === "'") {
+            q = c;
+            continue;
+        }
+        if (c === "(") depth++; else if (c === ")") {
+            depth--;
+            if (depth === 0) return i;
+        }
+    }
+    return -1;
+}
+
+function hkSubstParams(body, params, vals) {
+    let s = String(body);
+    for (let i = 0; i < params.length; i++) {
+        const p = params[i];
+        if (!p) continue;
+        const re = new RegExp("(?<![\\p{L}\\p{N}_])" + hkEscRe(p) + "(?![\\p{L}\\p{N}_])", "gu");
+        s = s.replace(re, "(" + vals[i] + ")");
+    }
+    return s;
+}
+
+function hkEvalExpr(text, ctx) {
+    let s = String(text == null ? "" : text).trim();
+    if (!s) return "";
+    s = hkZhOps(s);
+    s = hkExpandUserCalls(s, ctx);
+    s = hkSubstVars(s, ctx);
+    hkExprDepth++;
+    try {
+        return String(calcEval(s));
+    } finally {
+        hkExprDepth--;
+    }
+}
+
+function hkCallBlock(f, vals, ctx) {
+    if (ctx.depth > 50) throw new Error("函数递归超过 50 层");
+    const env2 = Object.create(null);
+    for (const k in ctx.env) env2[k] = ctx.env[k];
+    f.params.forEach((p, ii) => {
+        env2[p] = vals[ii];
+    });
+    const ctx2 = {
+        env: env2,
+        funcs: ctx.funcs,
+        outs: ctx.outs,
+        depth: ctx.depth + 1
+    };
+    try {
+        const v = hkExecStmts(f.body, ctx2);
+        return v === undefined ? "" : v;
+    } catch (e) {
+        if (e && Object.prototype.hasOwnProperty.call(e, "__hkReturn")) return e.__hkReturn;
+        throw e;
+    }
+}
+
+function hkExpandUserCalls(s, ctx) {
+    const names = Object.keys(ctx.funcs);
+    if (!names.length) return s;
+    let guard = 0;
+    while (guard++ < 300) {
+        let hit = null;
+        for (const nm of names) {
+            const re = new RegExp("(?<![\\p{L}\\p{N}_])" + hkEscRe(nm) + "\\s*\\(", "gu");
+            const m = re.exec(s);
+            if (m && (!hit || m.index < hit.index)) hit = {
+                nm: nm,
+                index: m.index,
+                end: m.index + m[0].length
+            };
+        }
+        if (!hit) break;
+        const open = hit.end - 1;
+        const close = hkMatchParen(s, open);
+        if (close < 0) throw new Error("括号不匹配：" + hit.nm + "(");
+        const argStr = s.slice(open + 1, close).trim();
+        const args = argStr === "" ? [] : hkSplitTop(argStr, ",").map(x => x.trim());
+        const f = ctx.funcs[hit.nm];
+        if (args.length !== f.params.length) throw new Error("函数 " + hit.nm + " 需要 " + f.params.length + " 个参数，给了 " + args.length + " 个");
+        const vals = args.map(a => hkEvalExpr(a, ctx));
+        let rep;
+        if (f.expr !== undefined) rep = "(" + hkSubstParams(f.expr, f.params, vals) + ")"; else rep = "(" + hkCallBlock(f, vals, ctx) + ")";
+        s = s.slice(0, hit.index) + rep + s.slice(close + 1);
+    }
+    return s;
+}
+
+function hkExecStmts(stmts, ctx) {
+    let last;
+    for (const st of stmts) last = hkExecStmt(st, ctx);
+    return last;
+}
+
+function hkExecStmt(st, ctx) {
+    switch (st.k) {
+      case "assign":
+        {
+            let v;
+            if (st.op) v = hkEvalExpr("(" + st.name + ") " + st.op + " (" + st.expr + ")", ctx); else v = hkEvalExpr(st.expr, ctx);
+            ctx.env[st.name] = v;
+            return v;
+        }
+
+      case "expr":
+        return hkEvalExpr(st.text, ctx);
+
+      case "print":
+        {
+            const v = hkEvalExpr(st.text, ctx);
+            ctx.outs.push(v);
+            return v;
+        }
+
+      case "return":
+        throw {
+            __hkReturn: st.text ? hkEvalExpr(st.text, ctx) : ""
+        };
+
+      case "if":
+        {
+            for (const br of st.branches) {
+                if (hkTruthy(hkEvalExpr(br.cond, ctx))) return hkExecStmts(br.body, ctx);
+            }
+            if (st.els) return hkExecStmts(st.els, ctx);
+            return undefined;
+        }
+
+      case "while":
+        {
+            let guard = 0;
+            while (hkTruthy(hkEvalExpr(st.cond, ctx))) {
+                hkExecStmts(st.body, ctx);
+                if (++guard > 2e5) throw new Error("当 循环超过 20 万次，可能不会停");
+            }
+            return undefined;
+        }
+
+      case "for":
+        {
+            const a = Number(hkEvalExpr(st.from, ctx)), b = Number(hkEvalExpr(st.to, ctx));
+            if (!isFinite(a) || !isFinite(b)) throw new Error("对 的上下界不是数");
+            let guard = 0;
+            for (let k = a; k <= b; k++) {
+                ctx.env[st.name] = String(k);
+                hkExecStmts(st.body, ctx);
+                if (++guard > 2e5) throw new Error("对 循环超过 20 万次");
+            }
+            return undefined;
+        }
+
+      case "repeat":
+        {
+            const nn = Number(hkEvalExpr(st.n, ctx));
+            if (!isFinite(nn) || nn < 0) throw new Error("重复次数必须是非负数");
+            if (nn > 2e5) throw new Error("重复次数太大");
+            for (let k = 0; k < nn; k++) hkExecStmts(st.body, ctx);
+            return undefined;
+        }
+
+      case "func":
+        ctx.funcs[st.name] = st;
+        return undefined;
+
+      default:
+        return undefined;
+    }
+}
+
+function hkLooksProgram(src) {
+    const s = String(src || "");
+    if (/\n/.test(s)) return true;
+    for (const ln of s.split(/\r?\n/)) {
+        if (hkStripComment(ln) !== ln) return true;
+    }
+    if (/(?:^|\n)[ \t]*(?:如果|若|否则|当|对|重复|函数|返回|输出|打印|令|设)(?![a-zA-Z])/u.test(s)) return true;
+    if (/(?:^|\n)[ \t]*(?:if|else|elif|while|for|repeat|function|def|return|print|let)\b/i.test(s)) return true;
+    if (/(?:^|\n)[ \t]*(?:结束|end)(?![a-zA-Z])/u.test(s)) return true;
+    if (/(?:等于|不等于|大于|小于|且|或)/.test(s)) return true;
+    return false;
+}
+
+function hkTryProgram(src) {
+    if (hkExprDepth > 0) return null;
+    if (!hkLooksProgram(src)) return null;
+    const prog = hkParse(src);
+    const ctx = {
+        env: Object.create(null),
+        funcs: Object.create(null),
+        outs: [],
+        depth: 0
+    };
+    const v = hkExecStmts(prog, ctx);
+    if (ctx.outs.length) return ctx.outs.join("\n");
+    return v === undefined ? "" : String(v);
+}
 
 function calcEvalTrace(expr) {
     const G = globalThis;
@@ -85963,6 +86668,13 @@ $("ntRenderCodeOnly").onchange = () => {
 $("ntRenderMd").onchange = () => {
     const o = noteRenderOpts();
     o.md = !!$("ntRenderMd").checked;
+    noteRenderSaveOpts(o);
+    noteRenderShow();
+};
+
+$("ntRenderHakimi").onchange = () => {
+    const o = noteRenderOpts();
+    o.hakimi = !!$("ntRenderHakimi").checked;
     noteRenderSaveOpts(o);
     noteRenderShow();
 };
