@@ -3155,7 +3155,7 @@ const HELP_TREE = {
     },
     "微积分": {
         "微积分": "<code>integrate(\\'x^2\\',0,1)</code> 数值积分（辛普森法）<br><code>deriv(\\'x^2\\',3)</code> 数值求导",
-        "极限 / 级数": "<code>limit(\\'sin(x)/x\\',\\'x\\',0)</code> → 1　<code>limit(\\'1/x\\',\\'x\\',0,\\'+\\')</code> → ∞<br><code>gruntz(\\'exp(x)/x\\',\\'x\\')</code> → ∞<br><code>taylor(\\'sin(x)\\',0,6)</code> → 级数表达式",
+        "极限 / 级数": "<code>limit(\\'sin(x)/x\\',\\'x\\',0)</code> → 1　<code>limit(\\'1/x\\',\\'x\\',0,\\'+\\')</code> → ∞　<b>第 4 个参数是方向：+ / - 为单侧；省略 → 列出左右极限</b>（一致时即该值，不一致时注明双侧极限不存在）<br><code>gruntz(\\'exp(x)/x\\',\\'x\\')</code> → ∞<br><code>taylor(\\'sin(x)\\',0,6)</code> → 级数表达式",
         "多项式微积分": "<code>PN</code>：<code>add</code> <code>mul</code> <code>divmod</code> <code>gcd</code> <code>deriv</code> <code>sqf</code><br><code>pnIntegral(p)</code> 形式积分　<code>pnEvalF(p,x)</code> 求值<br><code>pnDefiniteIntegral(p,a,b)</code> 定积分<br><code>ftcCheck1</code> / <code>ftcCheck2</code> 微积分基本定理",
         "数值方法": "<code>ridders(\\'cos(x)-x\\',0,1)</code> Ridders 求根<br><code>bisect</code>　<code>newton</code>",
         "动力系统": "<code>lyapunov(\\'4*x*(1-x)\\', 0.3, 2000)</code> → 0.6931（≈ln2）<br><code>fixedPoint(\\'2.5*x*(1-x)\\', 0.7)</code> → x*=0.6，|f'|<1 稳定<br><code>bifurcation(\\'r*x*(1-x)\\', 2.5, 4, 150)</code> → 周期/混沌扫描",
@@ -3463,7 +3463,7 @@ function ccShowHelp() {
     $("ccDisplay").parentElement.insertBefore(box, $("ccDisplay").nextSibling);
 }
 
-const NL2EXPR_SYSTEM = `你是"深度求索计算器"的自然语言编译器。把用户的中文/英文描述翻译成该计算器可执行的**单行表达式**。\n\n## 输出格式（严格）\n只输出 JSON：{"expr": "单行表达式"}。不要解释、不要 markdown、不要换行。\n若无法翻译，输出 {"expr": "", "error": "原因"}。\n\n## 基础\n- 四则与幂：+ - * / ^。隐式乘法可写（2x、2(x+1)、x y 均可）\n- 常量：PI、E、i（复数）\n- 函数：sqrt, sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, exp, ln, log, log10, log2, abs, floor, ceil, round, fact\n- 精确分数：内部精确有理数（1/3+1/6 精确 = 1/2，但有限小数显示 0.5；1/3+1/3 → 2/3 显示分数）；fstr(fadd(f(1,3),f(1,6))) → 1/2 显式给分数\n\n## 微积分\n- 符号求导：diff('x^2*sin(x)')\n- 数值求导：deriv('x^2', 3)\n- 符号积分：si('x^2')\n- 数值积分：integrate('x^2', 0, 1)\n- 极限：limit('sin(x)/x', 'x', 0)\n- 级数：taylor('sin(x)', 0, 6)\n- 展开/化简/因式分解：expand('(x+1)^3') / simplify('x*x+2*x') / factorPoly('x^4-1')\n- 部分分式：apart('1/(x^2-1)')\n\n## 方程 / 线性代数\n- 一元二次：quad(1, -3, 2)\n- 牛顿法：newton('x^2-2', 1)；二分法：bisect('x^3-x-2', 1, 2)\n- 矩阵：det([[1,2],[3,4]])、inv([[4,7],[2,6]])、mmul(A,B)、transpose(A)、msolve(A,[5,10])\n- 特征值：eig([[2,1],[1,2]])；QR：qr(A)\n- 进阶：rank(A)、rowReduce(A)、nullSpace(A)、charPoly(A)、minPoly(A)、eigenvectors(A)\n- 向量：cross([1,0,0],[0,1,0])、vecNorm([3,4])、projection([1,1],[1,0])\n\n## 数论 / 组合 / 统计\n- 数论：gcd、lcm、isPrime、factor(360)、primes(20)、modpow(2,10,1000)、phi(12)、modinv(3,7)、crt([2,3],[3,5])、nextPrime(n)\n- 组合：C(5,2)、P(5,2)、fact(5)\n- 统计：sum(1,2,3)、avg(2,4,6)、median(3,1,2)、stdev(...)、varp(...)\n- 集合：setUnion([1,2],[2,3])、setInter、setDiff、setSubset\n\n## 三角 / 双曲\n- trigSimplify('sin(x)^2+cos(x)^2') → 1\n- trigExpand('sin(x+y)')、trigFactor('cos(x)+cos(y)')\n- 特殊角：sin(PI/6) → 0.5\n- 线性组合：trigLinearCombine('3*sin(x)+4*cos(x)')\n- 双曲：sinh/cosh/tanh/sech/csch/coth + 反双曲\n- 余函数：cot/sec/csc/acot/asec/acsc\n\n## 多项式 / 数列\n- polyroots([1,0,-2])、polyGcd、polyQuotient、polyRemainder\n- factorPoly('x^4-1')（代数扩域：factor(x^4+1, Extension -> Sqrt[2])）\n- 递推：linearRecurrence、polyRecCoefficient\n\n## 特殊函数\n- gamma(5)、beta(2,3)、erf(1)、zeta(2)\n- besselJ(0,1)、besselY0(1)、airyAi(0)\n- normcdf(0)、norminv(0.975)\n- zetaSym(2) → 1/6·π^2\n\n## 数域 / 群论 / 表示论\n- BNF.classNumberImag(5) → Q(√-5) 类数\n- BNF.pell(2) → {x:3,y:2}\n- BNF.hilbert(-1,-1,2) → -1\n- 有限群：cyclicGroup(n)、dihedralGroup(n)、symmetricGroup(n)、alternatingGroup(n)\n- Sylow：sylowSubgroups(G, p)；商群：quotientGroup(G, H)\n- 特征标表：characterTable(G)、characterInner(χ,ψ)\n- 置换：perms([1,2,3])、permSign(p)\n\n## 级数 / 渐近\n- SER.from([1,2,3], 10)、SER.add(A, B)\n- HARDY.monomial(...)、MRV.mrv(...)\n- GORD.omega()、GORD.fromInt(5)\n\n## 命名空间（大写开头，. 访问）\n- GM.*：脱殊复宇宙（Poset/Cohen/Modal/Blockchain/Universe/Geology/Homology 等）\n- VL.*：V-逻辑（Width/HF/Formula/ConsistencyComplex）\n- UL.*：终极 L / Laver 表（laver/psi/phi3/verify2/verify3/auditSigma2）\n- PNP.*：SAT 工具（parseCNF/solveSAT/schaeferClassify/checkResolutionProof）\n- DRAT.*：DRAT/LRAT 证书核验\n- Tseitin.*：奇偶约束公式\n- Nullstellensatz.*：F_p 上证书搜索\n- CircuitSynth.*：SAT 编码精确电路综合\n- Arithmetic.*：算术电路/Ryser permanent\n- HCl.* / NetPolynomial.* / RankBound.* / SpectralPoints.*：VP-VNP 实验\n- SNF.compute(A)：Smith 标准形\n- HNF.rowHNF(A)：Hermite 标准形\n- LLL.reduce(B)：格约化\n- HP.*：任意精度浮点\n\n## 不确定时\n当用户描述超出已知语法时，优先用最接近的内置函数，或输出 {"expr": "", "error": "该功能不在计算器语法内"}。\n不要编造不存在的函数名。`;
+const NL2EXPR_SYSTEM = `你是"深度求索计算器"的自然语言编译器。把用户的中文/英文描述翻译成该计算器可执行的**单行表达式**。\n\n## 输出格式（严格）\n只输出 JSON：{"expr": "单行表达式"}。不要解释、不要 markdown、不要换行。\n若无法翻译，输出 {"expr": "", "error": "原因"}。\n\n## 基础\n- 四则与幂：+ - * / ^。隐式乘法可写（2x、2(x+1)、x y 均可）\n- 常量：PI、E、i（复数）\n- 函数：sqrt, sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, exp, ln, log, log10, log2, abs, floor, ceil, round, fact\n- 精确分数：内部精确有理数（1/3+1/6 精确 = 1/2，但有限小数显示 0.5；1/3+1/3 → 2/3 显示分数）；fstr(fadd(f(1,3),f(1,6))) → 1/2 显式给分数\n\n## 微积分\n- 符号求导：diff('x^2*sin(x)')\n- 数值求导：deriv('x^2', 3)\n- 符号积分：si('x^2')\n- 数值积分：integrate('x^2', 0, 1)\n- 极限：limit('sin(x)/x', 'x', 0)\n- 级数：taylor('sin(x)', 0, 6)\n- 展开/化简/因式分解：expand('(x+1)^3') / simplify('x*x+2*x') / factorPoly('x^4-1')\n- 部分分式：apart('1/(x^2-1)')\n\n## 方程 / 线性代数\n- 一元二次：quad(1, -3, 2)\n- 牛顿法：newton('x^2-2', 1)；二分法：bisect('x^3-x-2', 1, 2)\n- 矩阵：det([[1,2],[3,4]])、inv([[4,7],[2,6]])、mmul(A,B)、transpose(A)、msolve(A,[5,10])\n- 特征值：eig([[2,1],[1,2]])；QR：qr(A)\n- 进阶：rank(A)、rowReduce(A)、nullSpace(A)、charPoly(A)、minPoly(A)、eigenvectors(A)\n- 向量：cross([1,0,0],[0,1,0])、vecNorm([3,4])、projection([1,1],[1,0])\n\n## 数论 / 组合 / 统计\n- 数论：gcd、lcm、isPrime、factor(360)、primes(20)、modpow(2,10,1000)、phi(12)、modinv(3,7)、crt([2,3],[3,5])、nextPrime(n)\n- 组合：C(5,2)、P(5,2)、fact(5)\n- 统计：sum(1,2,3)、avg(2,4,6)、median(3,1,2)、stdev(...)、varp(...)\n- 集合：setUnion([1,2],[2,3])、setInter、setDiff、setSubset\n\n## 三角 / 双曲\n- trigSimplify('sin(x)^2+cos(x)^2') → 1\n- trigExpand('sin(x+y)')、trigFactor('cos(x)+cos(y)')\n- 特殊角：sin(PI/6) → 0.5\n- 线性组合：trigLinearCombine('3*sin(x)+4*cos(x)')\n- 双曲：sinh/cosh/tanh/sech/csch/coth + 反双曲\n- 余函数：cot/sec/csc/acot/asec/acsc\n\n## 多项式 / 数列\n- polyroots([1,0,-2])、polyGcd、polyQuotient、polyRemainder\n- factorPoly('x^4-1')（代数扩域：factor(x^4+1, Extension -> Sqrt[2])）\n- 递推：linearRecurrence、polyRecCoefficient\n\n## 特殊函数\n- gamma(5)、beta(2,3)、erf(1)、zeta(2)\n- besselJ(0,1)、besselY0(1)、airyAi(0)\n- normcdf(0)、norminv(0.975)\n- zetaSym(2) → 1/6·π^2\n\n## 数域 / 群论 / 表示论\n- BNF.classNumberImag(5) → Q(√-5) 类数\n- BNF.pell(2) → {x:3,y:2}\n- BNF.hilbert(-1,-1,2) → -1\n- 有限群：cyclicGroup(n)、dihedralGroup(n)、groupSymmetric(n)（S_n 群对象）、symmetricGroup(n)（S_n 的置换列表）、alternatingGroup(n)\n- Sylow：sylowSubgroups(G, p)；商群：quotientGroup(G, H)\n- 特征标表：characterTable(G)、characterInner(χ,ψ)\n- 置换：perms([1,2,3])、permSign(p)\n\n## 级数 / 渐近\n- SER.from([1,2,3], 10)、SER.add(A, B)\n- HARDY.monomial(...)、MRV.mrv(...)\n- GORD.omega()、GORD.fromInt(5)\n\n## 命名空间（大写开头，. 访问）\n- GM.*：脱殊复宇宙（Poset/Cohen/Modal/Blockchain/Universe/Geology/Homology 等）\n- VL.*：V-逻辑（Width/HF/Formula/ConsistencyComplex）\n- UL.*：终极 L / Laver 表（laver/psi/phi3/verify2/verify3/auditSigma2）\n- PNP.*：SAT 工具（parseCNF/solveSAT/schaeferClassify/checkResolutionProof）\n- DRAT.*：DRAT/LRAT 证书核验\n- Tseitin.*：奇偶约束公式\n- Nullstellensatz.*：F_p 上证书搜索\n- CircuitSynth.*：SAT 编码精确电路综合\n- Arithmetic.*：算术电路/Ryser permanent\n- HCl.* / NetPolynomial.* / RankBound.* / SpectralPoints.*：VP-VNP 实验\n- SNF.compute(A)：Smith 标准形\n- HNF.rowHNF(A)：Hermite 标准形\n- LLL.reduce(B)：格约化\n- HP.*：任意精度浮点\n\n## 不确定时\n当用户描述超出已知语法时，优先用最接近的内置函数，或输出 {"expr": "", "error": "该功能不在计算器语法内"}。\n不要编造不存在的函数名。`;
 
 async function nl2expr(text, apiKey, opts) {
     opts = opts || {};
@@ -9660,7 +9660,54 @@ const CALC_FN = (() => {
                         abs: Math.abs,
                         sign: sign
                     }[n.name];
-                    if (typeof f === "function") return f(...n.args.map(a => ev(a, env)));
+                    if (typeof f === "function") {
+                        const av = n.args.map(a => ev(a, env));
+                        const r = f(...av);
+                        if (typeof r === "number" && Number.isNaN(r) && av.length === 1 && typeof av[0] === "number") {
+                            const xx = av[0], nm = n.name, PP = Math.PI, LL = Math.log, QQ = Math.sqrt;
+                            let cz = null;
+                            if (nm === "asin" && Math.abs(xx) > 1) {
+                                const tt = LL(Math.abs(xx) + QQ(xx * xx - 1));
+                                cz = {
+                                    __c: true,
+                                    re: (xx > 0 ? 1 : -1) * PP / 2,
+                                    im: (xx > 0 ? -1 : 1) * tt
+                                };
+                            } else if (nm === "acos" && Math.abs(xx) > 1) {
+                                const tt = LL(Math.abs(xx) + QQ(xx * xx - 1));
+                                cz = {
+                                    __c: true,
+                                    re: xx > 0 ? 0 : PP,
+                                    im: xx > 0 ? tt : -tt
+                                };
+                            } else if (nm === "atanh" && Math.abs(xx) > 1) {
+                                cz = {
+                                    __c: true,
+                                    re: .5 * LL(Math.abs((1 + xx) / (1 - xx))),
+                                    im: (xx > 0 ? 1 : -1) * PP / 2
+                                };
+                            } else if (nm === "acosh" && xx < 1) {
+                                if (xx >= -1) cz = {
+                                    __c: true,
+                                    re: 0,
+                                    im: Math.acos(xx)
+                                }; else cz = {
+                                    __c: true,
+                                    re: LL(-xx + QQ(xx * xx - 1)),
+                                    im: PP
+                                };
+                            } else if ((nm === "log" || nm === "ln" || nm === "log10" || nm === "log2") && xx < 0) {
+                                const bb = nm === "log10" ? Math.LN10 : nm === "log2" ? Math.LN2 : 1;
+                                cz = {
+                                    __c: true,
+                                    re: LL(-xx) / bb,
+                                    im: PP / bb
+                                };
+                            }
+                            if (cz) return cz;
+                        }
+                        return r;
+                    }
                     const MF = typeof M !== "undefined" && M ? M[n.name] : typeof CALC_FN !== "undefined" && CALC_FN ? CALC_FN[n.name] : null;
                     if (typeof MF === "function") {
                         const r2 = MF(...n.args.map(a => ev(a, env)));
@@ -14806,7 +14853,7 @@ const CALC_FN = (() => {
             const r = Math.abs(z.re) < 1e-9 ? 0 : Number(z.re.toPrecision(10));
             const im = Math.abs(z.im) < 1e-9 ? 0 : Number(z.im.toPrecision(10));
             if (im === 0) return String(r);
-            return (r === 0 ? "" : r + " + ") + im + "i";
+            return (r === 0 ? "" : r + (im < 0 ? " - " : " + ")) + Math.abs(im) + "i";
         };
         return out.map(sol => "{" + vars.map((v, k) => v + "→" + fmt(sol[k])).join(", ") + "}");
     }
@@ -29549,6 +29596,14 @@ const CALC_FN = (() => {
         return out;
     };
     const CharacterTable = G => {
+        if (Array.isArray(G) && G.length && Array.isArray(G[0])) {
+            try {
+                const n0 = G[0].length;
+                const gs0 = groupSymmetric(n0);
+                if (gs0 && gs0.elements && gs0.elements.length === G.length) G = gs0;
+            } catch (e) {}
+        }
+        if (!G || !G.elements || !G.op) throw new Error("CharacterTable(G)：G 必须是群对象——symmetricGroup(3) 返回的是置换列表（[[0,1,2],…]），群对象请用 groupSymmetric(3) / cyclicGroup(3)");
         const D = DixonRecord(G);
         const classes = D.classes;
         const reps = D.classreps;
@@ -51054,6 +51109,7 @@ const CALC_FN = (() => {
         splitSpaceByElement: splitSpaceByElement,
         irrComplete: irrComplete,
         CharacterTable: CharacterTable,
+        characterTable: CharacterTable,
         classMultiplicationCoefficient: classMultiplicationCoefficient,
         classMultiplicationMatrix: classMultiplicationMatrix,
         inducedCharacter: inducedCharacter,
@@ -65621,6 +65677,10 @@ const CALC_FN = (() => {
             return String(Math.round(r * 1e10) / 1e10);
         },
         limit: (expr, x, a, dir) => {
+            if (dir != null) {
+                const d0 = String(dir).trim().toLowerCase();
+                if (d0 === "right" || d0 === "r" || d0 === "右" || d0 === "-1") dir = "+"; else if (d0 === "left" || d0 === "l" || d0 === "左" || d0 === "1") dir = "-";
+            }
             if (a === Infinity || String(a) === "∞") {
                 try {
                     const nd = SYM.parse(String(expr));
@@ -65930,7 +65990,10 @@ const CALC_FN = (() => {
                     const gL = GR.gruntz(srcS, String(x), Number(a), "-");
                     const eqv = (u, v) => u === v || Number.isFinite(u) && Number.isFinite(v) && Math.abs(u - v) <= 1e-9 * Math.max(1, Math.abs(u));
                     if (gR !== null && gL !== null) {
-                        if (!eqv(gR, gL)) return "不存在或无法判定";
+                        if (!eqv(gR, gL)) {
+                            const fL = v => v === Infinity ? "∞" : v === -Infinity ? "-∞" : String(Math.round(v * 1e12) / 1e12);
+                            return "左极限 " + fL(gL) + "，右极限 " + fL(gR) + "（双侧极限不存在）";
+                        }
                         g = gR;
                     } else g = gR !== null ? gR : gL;
                 }
@@ -65958,6 +66021,16 @@ const CALC_FN = (() => {
                 const r = Math.round(v * 1e10) / 1e10;
                 return String(r);
             }
+            try {
+                if (!(dir === "+" || dir === "-" || dir === 1 || dir === -1)) {
+                    const vR = limitF(expr, x, a, "+"), vL = limitF(expr, x, a, "-");
+                    const okv = z => typeof z === "number" && !Number.isNaN(z);
+                    if (okv(vR) || okv(vL)) {
+                        const fl = z => !okv(z) ? "无法判定" : z === Infinity ? "∞" : z === -Infinity ? "-∞" : String(Math.round(z * 1e12) / 1e12);
+                        return "左极限 " + fl(vL) + "，右极限 " + fl(vR) + "（双侧极限不存在）";
+                    }
+                }
+            } catch (e) {}
             return "不存在或无法判定";
         },
         rk4: (expr, x0, y0, h, n) => {
@@ -70918,6 +70991,54 @@ function _negCubePrincipalHP(base, p) {
     }
 }
 
+function _cplxOutOfDomain(nm, xx) {
+    const PP = Math.PI, LL = Math.log, QQ = Math.sqrt;
+    if (nm === "asin" && Math.abs(xx) > 1) {
+        const tt = LL(Math.abs(xx) + QQ(xx * xx - 1));
+        return {
+            __c: true,
+            re: (xx > 0 ? 1 : -1) * PP / 2,
+            im: (xx > 0 ? -1 : 1) * tt
+        };
+    }
+    if (nm === "acos" && Math.abs(xx) > 1) {
+        const tt = LL(Math.abs(xx) + QQ(xx * xx - 1));
+        return {
+            __c: true,
+            re: xx > 0 ? 0 : PP,
+            im: xx > 0 ? tt : -tt
+        };
+    }
+    if (nm === "atanh" && Math.abs(xx) > 1) {
+        return {
+            __c: true,
+            re: .5 * LL(Math.abs((1 + xx) / (1 - xx))),
+            im: (xx > 0 ? 1 : -1) * PP / 2
+        };
+    }
+    if (nm === "acosh" && xx < 1) {
+        if (xx >= -1) return {
+            __c: true,
+            re: 0,
+            im: Math.acos(xx)
+        };
+        return {
+            __c: true,
+            re: LL(-xx + QQ(xx * xx - 1)),
+            im: PP
+        };
+    }
+    if ((nm === "log" || nm === "ln" || nm === "log10" || nm === "log2") && xx < 0) {
+        const bb = nm === "log10" ? Math.LN10 : nm === "log2" ? Math.LN2 : 1;
+        return {
+            __c: true,
+            re: LL(-xx) / bb,
+            im: PP / bb
+        };
+    }
+    return null;
+}
+
 function astEval(n, scope) {
     if (!n || typeof n !== "object") throw new Error("AST 节点无效");
     switch (n.t) {
@@ -71001,7 +71122,12 @@ function astEval(n, scope) {
                 const t = CALC_FN.ty(a);
                 return t === "Q" ? CALC_FN.toR(a) : a;
             });
-            return f.apply(null, keep);
+            const r0 = f.apply(null, keep);
+            if (typeof r0 === "number" && Number.isNaN(r0) && keep.length === 1 && typeof keep[0] === "number") {
+                const cz = _cplxOutOfDomain(n.name, keep[0]);
+                if (cz) return cz;
+            }
+            return r0;
         }
     }
     throw new Error("AST 不支持的结构：" + n.t);
@@ -71081,9 +71207,14 @@ function solveSystem2(eqsRaw, H) {
             [vx]: 2,
             [vy]: 0
         });
+        const f2y = f(eq, {
+            [vx]: 0,
+            [vy]: 2
+        });
         const ax = fx - f00, ay = fy - f00;
         if (!Number.isFinite(f00) || !Number.isFinite(ax) || !Number.isFinite(ay)) return null;
         if (Math.abs(f2x - f00 - 2 * ax) > 1e-9) return null;
+        if (Math.abs(f2y - f00 - 2 * ay) > 1e-9) return null;
         if (Math.abs(ax) < 1e-12 && Math.abs(ay) < 1e-12) return null;
         return {
             a: ax,
@@ -72129,6 +72260,18 @@ const COMMANDS = [ {
                 const sys = solveSystem2(eqsAll, H);
                 if (sys) return String(sys);
             } catch (e) {}
+            try {
+                if (typeof globalThis.__solveSystemPoly === "function") {
+                    const varsG = [];
+                    for (const eq of eqsAll) for (const mm of String(eq).matchAll(/\b([a-df-hj-z])\b/g)) {
+                        if (!varsG.includes(mm[1])) varsG.push(mm[1]);
+                    }
+                    if (varsG.length >= 1) {
+                        const rS = globalThis.__solveSystemPoly(eqsAll, varsG);
+                        if (Array.isArray(rS) && rS.length) return rS.join(" ; ");
+                    }
+                }
+            } catch (e) {}
         }
         if (a.length >= 2 && a.every(x => x.includes("="))) {
             try {
@@ -72274,9 +72417,6 @@ const COMMANDS = [ {
         if (a.length === 2) return H.taylor(a[0], 0, Number(a[1]) || 5);
         return H.taylor(a[0], 0, 5);
     }
-}, {
-    names: [ "apart" ],
-    impl: (a, H) => H.apartStr ? H.apartStr(a[0]) : "apart: 不可用"
 }, {
     names: [ "dsolve" ],
     impl: (a, H) => {
@@ -76683,13 +76823,22 @@ function calcEval(expr) {
                                 an = -an;
                                 ad = -ad;
                             }
-                            const cs = ad === 1n ? String(an) : an.toString() + "/" + ad.toString();
+                            const neg = an < 0n;
+                            const ab = neg ? -an : an;
+                            const cs = ad === 1n ? String(ab) : ab.toString() + "/" + ad.toString();
                             const rn = t.root.n, rd = t.root.d;
                             let lin;
                             if (rd === 1n) lin = rn === 0n ? "x" : rn > 0n ? "x-" + rn : "x+" + -rn; else lin = "x-" + rn.toString() + "/" + rd.toString();
-                            parts.push(cs + "/(" + lin + ")");
+                            parts.push({
+                                neg: neg,
+                                s: cs + "/(" + lin + ")"
+                            });
                         }
-                        if (parts.length) return parts.join(" + ");
+                        if (parts.length) {
+                            let out = "";
+                            for (const p of parts) out += (out === "" ? p.neg ? "-" : "" : p.neg ? " - " : " + ") + p.s;
+                            return out;
+                        }
                     }
                     return "apart: 不支持该分母";
                 } catch (e) {
@@ -76705,8 +76854,10 @@ function calcEval(expr) {
             if (HPC) {
                 const body = mD[2].trim();
                 let mtx = null;
-                if (/^\[\s*\[/.test(body)) {
-                    const rows = body.replace(/^\[\s*\[/, "").replace(/\]\s*\]$/, "").split(/\]\s*,\s*\[/);
+                let b2 = body;
+                if (!/^\[\s*\[/.test(b2) && /^\[[^\]]*\]\s*,\s*\[/.test(b2)) b2 = "[" + b2 + "]";
+                if (/^\[\s*\[/.test(b2)) {
+                    const rows = b2.replace(/^\[\s*\[/, "").replace(/\]\s*\]$/, "").split(/\]\s*,\s*\[/);
                     mtx = rows.map(r => r.split(",").map(x => {
                         const v = calcEval(x.trim());
                         if (v && typeof v === "object" && v.__f) return v;
@@ -76838,6 +76989,12 @@ function calcEval(expr) {
         if (CALC_FN && typeof CALC_FN.LS === "function" && typeof CALC_FN.bsOmega === "function") {
             vars["ω"] = CALC_FN.LS(CALC_FN.bsOmega(), null);
             if (!/\bomega\s*\(/.test(src)) vars["omega"] = vars["ω"];
+        }
+    } catch (e) {}
+    try {
+        if (CALC_FN && typeof CALC_FN.groupSymmetric === "function") {
+            if (!globalThis.__S3GROUP) globalThis.__S3GROUP = CALC_FN.groupSymmetric(3);
+            vars["S3"] = globalThis.__S3GROUP;
         }
     } catch (e) {}
     {
